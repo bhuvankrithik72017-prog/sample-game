@@ -15,16 +15,33 @@ const tutorialInstruction = document.querySelector("#tutorial-instruction");
 const tutorialProgress = document.querySelector("#tutorial-progress");
 const tutorialNext = document.querySelector("#tutorial-next");
 const tutorialSkip = document.querySelector("#tutorial-skip");
+const levelStatusOutput = document.querySelector("#level-status");
 const levelObjective = document.querySelector("#level-objective");
+const levelObjectiveTitle = document.querySelector("#level-objective-title");
 const levelProgressMeter = document.querySelector("#level-progress-meter");
 const levelProgressFill = document.querySelector("#level-progress-fill");
 const levelProgressValue = document.querySelector("#level-progress-value");
 const levelCondition = document.querySelector("#level-condition");
+const dualLaneControls = document.querySelector("#dual-lane-controls");
+const laneOneAngleOutput = document.querySelector("#lane-one-angle");
+const laneOneSpeedOutput = document.querySelector("#lane-one-speed");
+const laneOneBrushLeftStatus = document.querySelector("#lane-one-brush-left");
+const laneOneBrushRightStatus = document.querySelector("#lane-one-brush-right");
+const laneOneCurrentStatus = document.querySelector("#lane-one-current");
+const laneOneCurrentOutput = document.querySelector("#lane-one-current-label");
+const laneTwoAngleOutput = document.querySelector("#lane-two-angle");
+const laneTwoSpeedOutput = document.querySelector("#lane-two-speed");
+const laneTwoBrushLeftStatus = document.querySelector("#lane-two-brush-left");
+const laneTwoBrushRightStatus = document.querySelector("#lane-two-brush-right");
+const laneTwoCurrentStatus = document.querySelector("#lane-two-current");
+const laneTwoCurrentOutput = document.querySelector("#lane-two-current-label");
+const chapterNumberOutput = document.querySelector("#chapter-number");
 const outcomePanel = document.querySelector("#outcome-panel");
 const outcomeLabel = document.querySelector("#outcome-label");
 const outcomeHeading = document.querySelector("#outcome-heading");
 const outcomeDescription = document.querySelector("#outcome-description");
 const outcomeRestart = document.querySelector("#outcome-restart");
+const outcomeContinue = document.querySelector("#outcome-continue");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
@@ -35,6 +52,7 @@ const dashSpeedMultiplier = 1.75;
 const initialRotorAngle = 0.2;
 const targetProgressSeconds = 45;
 const interruptionGraceSeconds = 3;
+const secondaryRotorSpeedMultiplier = 1.2;
 const alignmentSparks = [];
 const batteryCells = [
   {
@@ -96,6 +114,7 @@ let previousFrame = null;
 let rotorSpeed = initialRotorSpeed;
 let isDashing = false;
 let rotorAngle = initialRotorAngle;
+let secondaryRotorAngle = initialRotorAngle + segmentAngle;
 let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
 let lastSparkAt = -Infinity;
@@ -113,6 +132,8 @@ let tutorialCanAdvance = false;
 let tutorialSavedRotorSpeed = null;
 let tutorialSpeedAdjusted = false;
 let brushPolarities = { left: -1, right: -1 };
+let secondaryBrushPolarities = { left: 1, right: 1 };
+let currentLevel = 1;
 let levelStarted = false;
 let levelOutcome = null;
 let levelProgress = 0;
@@ -151,17 +172,17 @@ function updateBrushStatus(element, contact, side) {
   );
 }
 
-function updateCurrentStatus(contacts) {
+function updateCurrentStatus(contacts, statusElement = currentStatus, outputElement = currentFlowOutput) {
   const flowing = contacts.left.aligned && contacts.right.aligned;
   const touching = contacts.left.active && contacts.right.active;
   const state = flowing ? "flowing" : touching ? "misaligned" : "no-contact";
-  if (currentStatus.dataset.state === state) return;
+  if (statusElement.dataset.state === state) return;
 
-  currentStatus.dataset.state = state;
-  currentStatus.classList.toggle("is-flowing", flowing);
-  currentStatus.classList.toggle("is-misaligned", touching && !flowing);
-  currentFlowOutput.textContent = flowing ? "CURRENT FLOW" : touching ? "MISALIGNED" : "NO CONTACT";
-  currentStatus.setAttribute(
+  statusElement.dataset.state = state;
+  statusElement.classList.toggle("is-flowing", flowing);
+  statusElement.classList.toggle("is-misaligned", touching && !flowing);
+  outputElement.textContent = flowing ? "CURRENT FLOW" : touching ? "MISALIGNED" : "NO CONTACT";
+  statusElement.setAttribute(
     "aria-label",
     flowing ? "Current flow active" : touching ? "Current interrupted: brush alignment incorrect" : "Current interrupted: brush contact open",
   );
@@ -170,7 +191,9 @@ function updateCurrentStatus(contacts) {
 function updateLevelProgress(elapsed, contacts) {
   if (!levelStarted || levelOutcome) return;
 
-  const flowing = contacts.left.aligned && contacts.right.aligned;
+  const systems = currentLevel === 2 ? [contacts, getBrushContacts(2)] : [contacts];
+  const flowingSystems = systems.map((system) => system.left.aligned && system.right.aligned);
+  const flowing = flowingSystems.every(Boolean);
   if (flowing) {
     interruptionDuration = 0;
     levelProgress = Math.min(1, levelProgress + elapsed / targetProgressSeconds);
@@ -186,9 +209,17 @@ function updateLevelProgress(elapsed, contacts) {
     displayedLevelProgress = percentage;
   }
 
+  const interruptionTime = Math.max(0, Math.ceil(interruptionGraceSeconds - interruptionDuration));
+  const brokenSystems = flowingSystems
+    .map((systemIsFlowing, index) => systemIsFlowing ? -1 : index + 1)
+    .filter((lane) => lane > 0);
   const status = flowing
-    ? "CURRENT FLOWING · KEEP ALIGNMENT"
-    : `CURRENT INTERRUPTED · REALIGN IN ${Math.max(0, Math.ceil(interruptionGraceSeconds - interruptionDuration))}S`;
+    ? currentLevel === 2 ? "BOTH CURRENTS FLOWING · KEEP ALIGNMENT" : "CURRENT FLOWING · KEEP ALIGNMENT"
+    : brokenSystems.length === 2
+      ? `BOTH CURRENTS INTERRUPTED · REALIGN IN ${interruptionTime}S`
+      : currentLevel === 2
+        ? `LANE ${brokenSystems[0]} INTERRUPTED · REALIGN IN ${interruptionTime}S`
+        : `CURRENT INTERRUPTED · REALIGN IN ${interruptionTime}S`;
   if (levelCondition.textContent !== status) levelCondition.textContent = status;
 
   if (!flowing && interruptionDuration >= interruptionGraceSeconds) {
@@ -205,17 +236,25 @@ function finishLevel(outcome, reason = "") {
   outcomePanel.dataset.outcome = outcome;
   outcomeLabel.textContent = outcome === "victory" ? "LEVEL COMPLETE" : "LEVEL FAILED";
   outcomeHeading.textContent = outcome === "victory"
-    ? "CURRENT SECURED"
+    ? currentLevel === 2 ? "BOTH CURRENTS SECURED" : "CURRENT SECURED"
     : reason === "collision"
       ? "ICEBERG COLLISION"
       : "CURRENT LOST";
   outcomeDescription.textContent = outcome === "victory"
-    ? "Target current output reached. Level 1 complete."
+    ? currentLevel === 2
+      ? "Both commutators maintained direct current. Level 2 complete."
+      : "Target current output reached. Level 1 complete."
     : reason === "collision"
-      ? "The boat struck a dangerous iceberg. Level 1 failed."
-      : `Current remained interrupted longer than the ${interruptionGraceSeconds}-second allowance.`;
+      ? `The boat struck a dangerous iceberg. Level ${currentLevel} failed.`
+      : currentLevel === 2
+        ? `At least one current remained interrupted longer than the ${interruptionGraceSeconds}-second allowance.`
+        : `Current remained interrupted longer than the ${interruptionGraceSeconds}-second allowance.`;
+  const canContinue = outcome === "victory" && currentLevel === 1;
+  outcomeContinue.hidden = !canContinue;
+  outcomeContinue.textContent = "CONTINUE TO LEVEL 2";
+  outcomeRestart.textContent = `RESTART LEVEL ${currentLevel}`;
   outcomePanel.hidden = false;
-  outcomeRestart.focus({ preventScroll: true });
+  (canContinue ? outcomeContinue : outcomeRestart).focus({ preventScroll: true });
 }
 
 function renderTutorialStep() {
@@ -292,19 +331,22 @@ function recordTutorialAlignment(aligned, flippedBoth) {
   }
 }
 
-function flipBrush(side) {
-  brushPolarities[side] *= -1;
+function flipBrush(side, lane = 1) {
+  const polarities = lane === 2 ? secondaryBrushPolarities : brushPolarities;
+  polarities[side] *= -1;
 }
 
-function flipBothBrushes() {
-  flipBrush("left");
-  flipBrush("right");
+function flipBothBrushes(lane = 1) {
+  flipBrush("left", lane);
+  flipBrush("right", lane);
 }
 
-function getBrushContacts() {
+function getBrushContacts(lane = 1) {
+  const angle = lane === 2 ? secondaryRotorAngle : rotorAngle;
+  const polarities = lane === 2 ? secondaryBrushPolarities : brushPolarities;
   return {
-    left: detectBrushContact(rotorAngle, Math.PI, brushPolarities.left),
-    right: detectBrushContact(rotorAngle, 0, brushPolarities.right),
+    left: detectBrushContact(angle, Math.PI, polarities.left),
+    right: detectBrushContact(angle, 0, polarities.right),
   };
 }
 
@@ -330,23 +372,35 @@ function playAlignmentSound(aligned) {
   oscillator.stop(start + duration);
 }
 
-function playAlignmentFeedback(flippedBoth = false) {
-  const contacts = getBrushContacts();
+function playAlignmentFeedback(flippedBoth = false, lane = 1) {
+  const contacts = getBrushContacts(lane);
   const aligned = contacts.left.aligned && contacts.right.aligned;
   playAlignmentSound(aligned);
-  recordTutorialAlignment(aligned, flippedBoth);
+  if (lane === 1) recordTutorialAlignment(aligned, flippedBoth);
 }
 
-function flipBrushWithFeedback(side) {
+function flipBrushWithFeedback(side, lane = 1) {
   if (levelOutcome) return;
-  flipBrush(side);
-  playAlignmentFeedback();
+  flipBrush(side, lane);
+  playAlignmentFeedback(false, lane);
 }
 
 function flipBothBrushesWithFeedback() {
   if (levelOutcome) return;
-  flipBothBrushes();
-  playAlignmentFeedback(true);
+  flipBothBrushes(1);
+  if (currentLevel === 2) {
+    flipBothBrushes(2);
+    const laneOne = getBrushContacts(1);
+    const laneTwo = getBrushContacts(2);
+    playAlignmentSound(
+      laneOne.left.aligned &&
+      laneOne.right.aligned &&
+      laneTwo.left.aligned &&
+      laneTwo.right.aligned,
+    );
+  } else {
+    playAlignmentFeedback(true);
+  }
 }
 
 function adjustRotorSpeed(direction) {
@@ -360,8 +414,11 @@ function adjustRotorSpeed(direction) {
   }
 }
 
-function getEffectiveRotorSpeed() {
-  const speed = isDashing ? Math.min(maximumDashSpeed, rotorSpeed * dashSpeedMultiplier) : rotorSpeed;
+function getEffectiveRotorSpeed(lane = 1) {
+  const baseSpeed = lane === 2
+    ? Math.min(maximumRotorSpeed, rotorSpeed * secondaryRotorSpeedMultiplier)
+    : rotorSpeed;
+  const speed = isDashing ? Math.min(maximumDashSpeed, baseSpeed * dashSpeedMultiplier) : baseSpeed;
   return speed * (collisionSlowdownRemaining > 0 ? 0.55 : 1);
 }
 
@@ -375,7 +432,8 @@ function stopDash() {
 }
 
 function updateBatteryHUD(elapsed) {
-  const draining = isDashing || rotorSpeed > highSpeedThreshold;
+  const secondarySpeed = Math.min(maximumRotorSpeed, rotorSpeed * secondaryRotorSpeedMultiplier);
+  const draining = isDashing || rotorSpeed > highSpeedThreshold || (currentLevel === 2 && secondarySpeed > highSpeedThreshold);
 
   for (const cell of batteryCells) {
     const rate = draining ? -cell.drainRate : cell.recoveryRate;
@@ -427,14 +485,16 @@ function addCalvingParticles(iceberg) {
 }
 
 function spawnCalvingIceberg(difficulty) {
-  const direction = Math.random() < 0.5 ? 1 : -1;
+  const lane = currentLevel === 2 ? (Math.random() < 0.5 ? 1 : 2) : 0;
+  const direction = lane === 1 ? -1 : lane === 2 ? 1 : Math.random() < 0.5 ? 1 : -1;
   const iceberg = {
-    x: direction > 0 ? 0.42 : 0.58,
+    x: lane === 1 ? 0.47 : lane === 2 ? 0.53 : direction > 0 ? 0.42 : 0.58,
     y: 0.53,
     drift: direction * (0.018 + difficulty * 0.008 + Math.random() * 0.006),
     speed: 0.04 + difficulty * 0.025 + Math.random() * 0.018,
     size: 0.026 + difficulty * 0.012 + Math.random() * 0.018,
     calvingRemaining: 0.6,
+    lane,
   };
   icebergs.push(iceberg);
   addCalvingParticles(iceberg);
@@ -465,8 +525,11 @@ function updateIcebergs(elapsed) {
     iceberg.x += iceberg.drift * elapsed;
     iceberg.y += iceberg.speed * elapsed;
     iceberg.calvingRemaining = Math.max(0, iceberg.calvingRemaining - elapsed);
-    if (iceberg.x < 0.42 || iceberg.x > 0.58) {
-      iceberg.x = Math.max(0.42, Math.min(0.58, iceberg.x));
+    const [minimumX, maximumX] = currentLevel === 2
+      ? iceberg.lane === 1 ? [0.41, 0.47] : [0.53, 0.59]
+      : [0.42, 0.58];
+    if (iceberg.x < minimumX || iceberg.x > maximumX) {
+      iceberg.x = Math.max(minimumX, Math.min(maximumX, iceberg.x));
       iceberg.drift *= -1;
     }
     if (iceberg.y > 1.05) icebergs.splice(index, 1);
@@ -531,10 +594,11 @@ function checkIcebergCollisions() {
 
 function restartLevel() {
   rotorAngle = initialRotorAngle;
+  secondaryRotorAngle = initialRotorAngle + segmentAngle;
   rotorSpeed = initialRotorSpeed;
   isDashing = false;
-  playerBoat.x = 0.5;
-  playerBoat.targetX = 0.5;
+  playerBoat.x = currentLevel === 2 ? 0.445 : 0.5;
+  playerBoat.targetX = playerBoat.x;
   icebergs = [];
   icebergSpawnTimer = 0;
   levelElapsed = 0;
@@ -543,6 +607,7 @@ function restartLevel() {
   collisionFlashRemaining = 0;
   impactParticles.length = 0;
   brushPolarities = { left: -1, right: -1 };
+  secondaryBrushPolarities = { left: 1, right: 1 };
   for (const cell of batteryCells) {
     cell.charge = 100;
     cell.displayedCharge = -1;
@@ -552,23 +617,50 @@ function restartLevel() {
   previousFrame = null;
   displayedRotorAngle = -1;
   displayedRotorSpeed = -1;
-  tutorialActive = true;
+  tutorialActive = currentLevel === 1;
   tutorialStep = 0;
   tutorialStepElapsed = 0;
   tutorialCanAdvance = false;
   tutorialSavedRotorSpeed = null;
   tutorialSpeedAdjusted = false;
-  levelStarted = false;
+  levelStarted = currentLevel === 2;
   levelOutcome = null;
   levelProgress = 0;
   interruptionDuration = 0;
   displayedLevelProgress = -1;
-  levelObjective.hidden = true;
+  levelObjective.hidden = currentLevel === 1;
+  levelObjective.setAttribute(
+    "aria-label",
+    currentLevel === 2 ? "Level 2 dual current objective" : "Level 1 objective",
+  );
+  canvas.setAttribute(
+    "aria-label",
+    currentLevel === 2
+      ? "A split fjord with two commutators and a mouse-steered boat avoiding icebergs in separate lanes"
+      : "A glacial fjord with a rotating commutator rig and a mouse-steered boat avoiding floating icebergs",
+  );
+  levelObjectiveTitle.textContent = currentLevel === 2 ? "DUAL CURRENT OUTPUT" : "TARGET CURRENT";
+  levelProgressValue.textContent = "0%";
+  levelProgressFill.style.width = "0%";
+  levelProgressMeter.setAttribute("aria-valuenow", "0");
+  levelStatusOutput.textContent = currentLevel === 2 ? "LEVEL 02 · SPLIT LANES" : "SYSTEM ONLINE";
+  chapterNumberOutput.textContent = String(currentLevel).padStart(2, "0");
   outcomePanel.hidden = true;
-  outcomePanel.classList.remove("is-victory");
-  gameShell.classList.add("is-tutorial");
-  tutorialPanel.hidden = false;
-  renderTutorialStep();
+  outcomeContinue.hidden = true;
+  gameShell.classList.toggle("is-tutorial", tutorialActive);
+  gameShell.classList.toggle("is-dual-lane", currentLevel === 2);
+  dualLaneControls.hidden = currentLevel !== 2;
+  tutorialPanel.hidden = currentLevel === 2;
+  if (currentLevel === 1) {
+    renderTutorialStep();
+  } else {
+    updateLevelProgress(0, getBrushContacts());
+  }
+}
+
+function startLevelTwo() {
+  currentLevel = 2;
+  restartLevel();
 }
 
 function resizeCanvas() {
@@ -747,12 +839,12 @@ function drawCollisionEffects() {
   context.restore();
 }
 
-function drawCommutator(time, angle, contacts) {
-  const unit = Math.min(width, height) * 0.12;
+function drawCommutator(time, angle, contacts, centerX = 0.52, centerY = 0.785, size = 0.12, lane = 1) {
+  const unit = Math.min(width, height) * size;
   const pulse = 0.65 + (Math.sin(time * 0.008) + 1) * 0.16;
 
   context.save();
-  context.translate(width * 0.52, height * 0.785);
+  context.translate(width * centerX, height * centerY);
   context.scale(unit, unit);
 
   context.fillStyle = "rgba(6, 24, 36, 0.34)";
@@ -828,7 +920,7 @@ function drawCommutator(time, angle, contacts) {
     context.restore();
   }
 
-  drawAlignmentSparks();
+  drawAlignmentSparks(lane);
 
   context.beginPath();
   context.arc(0, -0.015, 0.3, 0, Math.PI * 2);
@@ -968,13 +1060,16 @@ function drawCurrentEffects(time) {
   context.restore();
 }
 
-function updateAlignmentSparks(time, elapsed, contacts) {
-  const misalignedSides = [];
-  if (contacts.left.active && !contacts.left.aligned) misalignedSides.push(-1);
-  if (contacts.right.active && !contacts.right.aligned) misalignedSides.push(1);
+function updateAlignmentSparks(time, elapsed, systems) {
+  const misalignedSystems = systems.flatMap(({ lane, contacts }) => {
+    const sides = [];
+    if (contacts.left.active && !contacts.left.aligned) sides.push({ lane, side: -1 });
+    if (contacts.right.active && !contacts.right.aligned) sides.push({ lane, side: 1 });
+    return sides;
+  });
 
-  if (misalignedSides.length > 0 && time - lastSparkAt >= 65) {
-    for (const side of misalignedSides) {
+  if (misalignedSystems.length > 0 && time - lastSparkAt >= 65) {
+    for (const { lane, side } of misalignedSystems) {
       for (let index = 0; index < 3; index += 1) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 1.2 + Math.random() * 1.2;
@@ -986,6 +1081,7 @@ function updateAlignmentSparks(time, elapsed, contacts) {
           velocityY: Math.sin(angle) * speed,
           lifetime,
           remaining: lifetime,
+          lane,
         });
       }
     }
@@ -1002,12 +1098,12 @@ function updateAlignmentSparks(time, elapsed, contacts) {
   }
 }
 
-function drawAlignmentSparks() {
+function drawAlignmentSparks(lane = 1) {
   context.save();
   context.globalCompositeOperation = "lighter";
   context.shadowColor = "#ff4658";
   context.shadowBlur = 0.17;
-  for (const spark of alignmentSparks) {
+  for (const spark of alignmentSparks.filter((item) => item.lane === lane)) {
     const opacity = Math.max(0, spark.remaining / spark.lifetime);
     context.strokeStyle = `rgba(255, 83, 91, ${opacity})`;
     context.lineWidth = 0.024;
@@ -1021,6 +1117,38 @@ function drawAlignmentSparks() {
     context.fill();
   }
   context.restore();
+}
+
+function drawSplitChannels(water, time) {
+  const lanes = [
+    [[0.45, 0.55], [0.495, 0.55], [0.48, 0.73], [0.45, 1], [0.27, 1], [0.39, 0.73]],
+    [[0.505, 0.55], [0.55, 0.55], [0.61, 0.73], [0.73, 1], [0.55, 1], [0.52, 0.73]],
+  ];
+  drawPolygon(lanes[0], water);
+  drawPolygon(lanes[1], water);
+  drawPolygon([[0.495, 0.55], [0.505, 0.55], [0.55, 1], [0.45, 1]], "#b9d3d9");
+
+  const reflectionAlpha = 0.1 + Math.sin(time * 0.001) * 0.025;
+  lanes.forEach((points, laneIndex) => {
+    context.save();
+    context.beginPath();
+    context.moveTo(points[0][0] * width, points[0][1] * height);
+    for (let index = 1; index < points.length; index += 1) {
+      context.lineTo(points[index][0] * width, points[index][1] * height);
+    }
+    context.closePath();
+    context.clip();
+    for (let line = 0; line < 24; line += 1) {
+      const y = height * (0.59 + line * 0.018);
+      const progress = Math.min(1, (y / height - 0.55) / 0.45);
+      const centerX = laneIndex === 0 ? 0.47 - progress * 0.08 : 0.53 + progress * 0.08;
+      const lineWidth = width * (0.012 + ((line * 17) % 7) * 0.004);
+      const offset = Math.sin(time * 0.0003 + line + laneIndex) * width * 0.008;
+      context.fillStyle = `rgba(201, 237, 231, ${reflectionAlpha})`;
+      context.fillRect(width * centerX - lineWidth / 2 + offset, y, lineWidth, 1.2);
+    }
+    context.restore();
+  });
 }
 
 function drawFjord(time, angle, contacts) {
@@ -1092,44 +1220,59 @@ function drawFjord(time, angle, contacts) {
   water.addColorStop(0, "#6a9eaa");
   water.addColorStop(0.32, "#326c80");
   water.addColorStop(1, "#16394f");
-  context.fillStyle = water;
-  context.beginPath();
-  context.moveTo(width * 0.45, height * 0.55);
-  context.lineTo(width * 0.55, height * 0.55);
-  context.lineTo(width * 0.65, height);
-  context.lineTo(width * 0.35, height);
-  context.closePath();
-  context.fill();
+  if (currentLevel === 2) {
+    drawSplitChannels(water, time);
+  } else {
+    context.fillStyle = water;
+    context.beginPath();
+    context.moveTo(width * 0.45, height * 0.55);
+    context.lineTo(width * 0.55, height * 0.55);
+    context.lineTo(width * 0.65, height);
+    context.lineTo(width * 0.35, height);
+    context.closePath();
+    context.fill();
 
-  context.save();
-  context.beginPath();
-  context.moveTo(width * 0.45, height * 0.55);
-  context.lineTo(width * 0.55, height * 0.55);
-  context.lineTo(width * 0.65, height);
-  context.lineTo(width * 0.35, height);
-  context.closePath();
-  context.clip();
+    context.save();
+    context.beginPath();
+    context.moveTo(width * 0.45, height * 0.55);
+    context.lineTo(width * 0.55, height * 0.55);
+    context.lineTo(width * 0.65, height);
+    context.lineTo(width * 0.35, height);
+    context.closePath();
+    context.clip();
 
-  const reflectionAlpha = 0.1 + Math.sin(time * 0.001) * 0.025;
-  for (let line = 0; line < 24; line += 1) {
-    const y = height * (0.59 + line * 0.018);
-    const lineWidth = width * (0.035 + ((line * 17) % 11) * 0.009);
-    const offset = Math.sin(time * 0.0003 + line) * width * 0.025;
-    context.fillStyle = `rgba(201, 237, 231, ${reflectionAlpha})`;
-    context.fillRect(width * 0.5 - lineWidth / 2 + offset, y, lineWidth, 1.2);
+    const reflectionAlpha = 0.1 + Math.sin(time * 0.001) * 0.025;
+    for (let line = 0; line < 24; line += 1) {
+      const y = height * (0.59 + line * 0.018);
+      const lineWidth = width * (0.035 + ((line * 17) % 11) * 0.009);
+      const offset = Math.sin(time * 0.0003 + line) * width * 0.025;
+      context.fillStyle = `rgba(201, 237, 231, ${reflectionAlpha})`;
+      context.fillRect(width * 0.5 - lineWidth / 2 + offset, y, lineWidth, 1.2);
+    }
+    context.restore();
   }
-  context.restore();
 
   drawPolyline([[0.04, 0.72], [0.13, 0.7], [0.21, 0.73], [0.27, 0.78]], "rgba(239, 250, 247, 0.55)", 2);
   drawPolyline([[0.83, 0.7], [0.91, 0.68], [0.98, 0.72]], "rgba(239, 250, 247, 0.56)", 2);
   drawPolyline([[0.1, 0.83], [0.18, 0.81], [0.24, 0.84], [0.29, 0.9]], "rgba(233, 247, 244, 0.4)", 1.5);
   drawPolyline([[0.9, 0.82], [0.82, 0.8], [0.76, 0.84], [0.71, 0.91]], "rgba(233, 247, 244, 0.4)", 1.5);
 
-  drawIcePlatform(0.505, 0.62, 0.036, 0.012);
-  drawIcePlatform(0.55, 0.72, 0.066, 0.02);
-  drawIcePlatform(0.52, 0.84, 0.15, 0.045);
+  if (currentLevel === 2) {
+    drawIcePlatform(0.5, 0.62, 0.025, 0.012);
+    drawIcePlatform(0.5, 0.73, 0.045, 0.02);
+    drawIcePlatform(0.5, 0.86, 0.075, 0.03);
+  } else {
+    drawIcePlatform(0.505, 0.62, 0.036, 0.012);
+    drawIcePlatform(0.55, 0.72, 0.066, 0.02);
+    drawIcePlatform(0.52, 0.84, 0.15, 0.045);
+  }
   drawIcebergs();
-  drawCommutator(time, angle, contacts);
+  if (currentLevel === 2) {
+    drawCommutator(time, angle, contacts, 0.39, 0.76, 0.075, 1);
+    drawCommutator(time, secondaryRotorAngle, getBrushContacts(2), 0.61, 0.76, 0.075, 2);
+  } else {
+    drawCommutator(time, angle, contacts);
+  }
 }
 
 function drawSnow(delta) {
@@ -1165,6 +1308,9 @@ function frame(timestamp) {
   const effectiveRotorSpeed = getEffectiveRotorSpeed();
   if (!levelOutcome) {
     rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
+    if (currentLevel === 2) {
+      secondaryRotorAngle = (secondaryRotorAngle + elapsed * getEffectiveRotorSpeed(2)) % (Math.PI * 2);
+    }
   }
   const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
   if (angleDegrees !== displayedRotorAngle) {
@@ -1176,14 +1322,35 @@ function frame(timestamp) {
     rotorSpeedOutput.textContent = `${speedDegrees}°/S`;
     displayedRotorSpeed = speedDegrees;
   }
+  if (currentLevel === 2) {
+    const secondAngleDegrees = Math.floor((secondaryRotorAngle * 180) / Math.PI);
+    const secondSpeedDegrees = Math.round((getEffectiveRotorSpeed(2) * 180) / Math.PI);
+    laneOneAngleOutput.textContent = `${String(angleDegrees).padStart(3, "0")}°`;
+    laneOneSpeedOutput.textContent = `${speedDegrees}°/S`;
+    laneTwoAngleOutput.textContent = `${String(secondAngleDegrees).padStart(3, "0")}°`;
+    laneTwoSpeedOutput.textContent = `${secondSpeedDegrees}°/S`;
+  }
   if (!levelOutcome) updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
   updateLevelProgress(elapsed, contacts);
-  updateAlignmentSparks(timestamp, elapsed, contacts);
-  updateBrushStatus(brushLeftStatus, contacts.left, "Left");
-  updateBrushStatus(brushRightStatus, contacts.right, "Right");
-  updateCurrentStatus(contacts);
+  const sparkSystems = currentLevel === 2
+    ? [{ lane: 1, contacts }, { lane: 2, contacts: getBrushContacts(2) }]
+    : [{ lane: 1, contacts }];
+  updateAlignmentSparks(timestamp, elapsed, sparkSystems);
+  if (currentLevel === 2) {
+    const secondContacts = getBrushContacts(2);
+    updateBrushStatus(laneOneBrushLeftStatus, contacts.left, "Lane 1 left");
+    updateBrushStatus(laneOneBrushRightStatus, contacts.right, "Lane 1 right");
+    updateCurrentStatus(contacts, laneOneCurrentStatus, laneOneCurrentOutput);
+    updateBrushStatus(laneTwoBrushLeftStatus, secondContacts.left, "Lane 2 left");
+    updateBrushStatus(laneTwoBrushRightStatus, secondContacts.right, "Lane 2 right");
+    updateCurrentStatus(secondContacts, laneTwoCurrentStatus, laneTwoCurrentOutput);
+  } else {
+    updateBrushStatus(brushLeftStatus, contacts.left, "Left");
+    updateBrushStatus(brushRightStatus, contacts.right, "Right");
+    updateCurrentStatus(contacts);
+  }
 
   drawFjord(timestamp * (isDashing ? 1.4 : 1), rotorAngle, contacts);
   drawPlayerBoat(timestamp);
@@ -1202,13 +1369,24 @@ tutorialNext.addEventListener("click", () => {
 });
 tutorialSkip.addEventListener("click", finishTutorial);
 outcomeRestart.addEventListener("click", restartLevel);
+outcomeContinue.addEventListener("click", startLevelTwo);
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
+laneOneBrushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left", 1));
+laneOneBrushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right", 1));
+laneTwoBrushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left", 2));
+laneTwoBrushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right", 2));
 window.addEventListener("keydown", (event) => {
   if (levelOutcome && event.code !== "KeyR") {
     if (event.code === "Tab") {
       event.preventDefault();
-      outcomeRestart.focus();
+      const buttons = [outcomeRestart, outcomeContinue].filter((button) => !button.hidden);
+      const focusedIndex = buttons.indexOf(document.activeElement);
+      const direction = event.shiftKey ? -1 : 1;
+      const nextIndex = focusedIndex < 0
+        ? 0
+        : (focusedIndex + direction + buttons.length) % buttons.length;
+      buttons[nextIndex].focus();
     }
     return;
   }
@@ -1227,6 +1405,10 @@ window.addEventListener("keydown", (event) => {
     flipBrushWithFeedback("left");
   } else if (event.code === "KeyE") {
     flipBrushWithFeedback("right");
+  } else if (event.code === "KeyU" && currentLevel === 2) {
+    flipBrushWithFeedback("left", 2);
+  } else if (event.code === "KeyO" && currentLevel === 2) {
+    flipBrushWithFeedback("right", 2);
   } else if (event.code === "Space") {
     event.preventDefault();
     flipBothBrushesWithFeedback();
@@ -1244,7 +1426,12 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pointermove", (event) => {
   if (levelOutcome) return;
-  playerBoat.targetX = Math.max(0.42, Math.min(0.58, event.clientX / width));
+  const pointerX = event.clientX / width;
+  playerBoat.targetX = currentLevel === 2
+    ? pointerX < 0.5
+      ? 0.41 + Math.max(0, Math.min(1, pointerX * 2)) * 0.07
+      : 0.52 + Math.max(0, Math.min(1, (pointerX - 0.5) * 2)) * 0.07
+    : Math.max(0.42, Math.min(0.58, pointerX));
 });
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();

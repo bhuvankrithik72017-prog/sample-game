@@ -19,7 +19,7 @@
           <span class="wordmark-icon" aria-hidden="true">FC</span>
           <span>FIELD NOTES <span class="wordmark-divider">/</span> 01</span>
         </a>
-        <div class="live-status"><span class="status-dot"></span> SYSTEM ONLINE</div>
+        <div class="live-status"><span class="status-dot"></span><span id="level-status">SYSTEM ONLINE</span></div>
       </header>
 
       <aside class="battery-panel" aria-label="Dual battery levels">
@@ -43,7 +43,7 @@
 
       <aside class="level-objective" id="level-objective" aria-label="Level 1 objective" hidden>
         <div class="level-objective-heading">
-          <span>TARGET CURRENT</span>
+          <span id="level-objective-title">TARGET CURRENT</span>
           <span id="level-progress-value">0%</span>
         </div>
         <div class="level-progress-meter" id="level-progress-meter" role="progressbar" aria-label="Level completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -97,13 +97,48 @@
         </span>
       </div>
 
+      <aside class="dual-lane-controls" id="dual-lane-controls" aria-label="Dual commutator controls" hidden>
+        <section class="lane-control-card" aria-label="Lane 1 commutator">
+          <div class="lane-control-heading"><span>LANE 1 · COMMUTATOR</span><span id="lane-one-angle">011°</span></div>
+          <div class="lane-control-speed"><span>ROTOR SPEED</span><span id="lane-one-speed">103°/S</span></div>
+          <div class="contact-status">
+            <button class="contact-indicator is-contacting is-aligned" id="lane-one-brush-left" type="button" aria-label="Flip lane 1 left brush polarity">
+              <span class="contact-dot" aria-hidden="true"></span><span>L1</span><span class="brush-polarity">−</span>
+            </button>
+            <button class="contact-indicator is-contacting is-aligned" id="lane-one-brush-right" type="button" aria-label="Flip lane 1 right brush polarity">
+              <span class="contact-dot" aria-hidden="true"></span><span>R1</span><span class="brush-polarity">−</span>
+            </button>
+          </div>
+          <div class="lane-current-status is-flowing" id="lane-one-current" aria-label="Lane 1 current flow active">
+            <span class="current-status-dot" aria-hidden="true"></span><span id="lane-one-current-label">CURRENT FLOW</span>
+          </div>
+          <p class="lane-control-hint">Q: L1 · E: R1 · SPACE: ALL</p>
+        </section>
+        <section class="lane-control-card" aria-label="Lane 2 commutator">
+          <div class="lane-control-heading"><span>LANE 2 · COMMUTATOR</span><span id="lane-two-angle">056°</span></div>
+          <div class="lane-control-speed"><span>ROTOR SPEED</span><span id="lane-two-speed">124°/S</span></div>
+          <div class="contact-status">
+            <button class="contact-indicator is-contacting is-aligned" id="lane-two-brush-left" type="button" aria-label="Flip lane 2 left brush polarity">
+              <span class="contact-dot" aria-hidden="true"></span><span>L2</span><span class="brush-polarity">+</span>
+            </button>
+            <button class="contact-indicator is-contacting is-aligned" id="lane-two-brush-right" type="button" aria-label="Flip lane 2 right brush polarity">
+              <span class="contact-dot" aria-hidden="true"></span><span>R2</span><span class="brush-polarity">+</span>
+            </button>
+          </div>
+          <div class="lane-current-status is-flowing" id="lane-two-current" aria-label="Lane 2 current flow active">
+            <span class="current-status-dot" aria-hidden="true"></span><span id="lane-two-current-label">CURRENT FLOW</span>
+          </div>
+          <p class="lane-control-hint">U: L2 · O: R2 · SPACE: ALL</p>
+        </section>
+      </aside>
+
       <footer class="bottom-bar">
         <div class="location">
           <span class="location-label">CURRENT LOCATION</span>
           <span class="location-name">SVALBARD <span>—</span> HIGH ARCTIC</span>
         </div>
         <div class="coordinates">78° 13' N&nbsp; / &nbsp;15° 38' E</div>
-        <div class="chapter"><span class="chapter-label">CHAPTER</span><span>01 <i>/</i> 04</span></div>
+        <div class="chapter"><span class="chapter-label">CHAPTER</span><span><span id="chapter-number">01</span> <i>/</i> 04</span></div>
       </footer>
       <section class="outcome-overlay" id="outcome-panel" data-outcome="defeat" role="dialog" aria-modal="true" aria-labelledby="outcome-heading" aria-describedby="outcome-description" hidden>
         <div class="outcome-card">
@@ -111,6 +146,7 @@
           <h2 id="outcome-heading">CURRENT LOST</h2>
           <p class="outcome-description" id="outcome-description"></p>
           <button class="outcome-restart" id="outcome-restart" type="button">RESTART LEVEL</button>
+          <button class="outcome-continue" id="outcome-continue" type="button" hidden>CONTINUE TO LEVEL 2</button>
         </div>
       </section>
       <div class="frame-corner frame-corner-left" aria-hidden="true"></div>

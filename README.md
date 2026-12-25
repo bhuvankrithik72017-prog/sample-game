@@ -17,8 +17,9 @@ Then visit `http://localhost:8000`.
 - Click a brush indicator or press **Q/E** to flip the left/right brush; press **Space** to flip both.
 - Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
 - Move the mouse horizontally to steer the boat between icebergs.
+- In Level 2, **Q/E** control Lane 1, **U/O** control Lane 2, and **Space** flips all four brushes.
 - Hold **Shift** to dash: rotor speed temporarily increases by 1.75× (up to 6 rad/s), and fjord motion speeds up. Release Shift or deplete either cell to end the dash.
-- Press **R** to restart Level 1, including its tutorial.
+- Press **R** to restart the current level, including the Level 1 tutorial.
 
 ## Level 1 tutorial
 
@@ -27,6 +28,10 @@ The guided tutorial introduces the single commutator, rotor rotation, brush alig
 ## Level 1 completion
 
 Accumulate 45 seconds of flowing current to reach the target and win. Progress pauses while current is interrupted; restore alignment within 3 seconds or the level ends in defeat. Colliding with an iceberg during play also causes immediate defeat. Victory and defeat screens offer a level restart.
+
+## Level 2 split lanes
+
+Level 2 unlocks after a Level 1 victory. The fjord splits into left and right channels, each with an independent commutator. Lane 2 rotates 20% faster; rotor-speed controls affect both systems. Progress advances only while both lanes maintain direct current. Restore all interrupted circuits within 3 seconds, and avoid the lane-specific calving icebergs. Press **Q/E** for Lane 1 brushes and **U/O** for Lane 2; **Space** flips both brushes in both systems.
 
 ## Batteries
 

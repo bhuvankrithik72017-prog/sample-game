@@ -264,6 +264,103 @@ body {
   text-align: center;
 }
 
+.dual-lane-controls[hidden],
+.outcome-continue[hidden] {
+  display: none;
+}
+
+.dual-lane-controls {
+  position: absolute;
+  z-index: 3;
+  top: clamp(212px, 26vh, 250px);
+  left: 50%;
+  display: grid;
+  width: min(720px, calc(100vw - 48px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 18px);
+  transform: translateX(-50%);
+}
+
+.game-shell.is-dual-lane .intro,
+.game-shell.is-dual-lane .rotor-readout {
+  display: none;
+}
+
+.lane-control-card {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid rgb(206 234 239 / 34%);
+  border-radius: 4px;
+  background: rgb(9 31 43 / 82%);
+  color: rgb(213 234 239 / 72%);
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.lane-control-heading,
+.lane-control-speed {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lane-control-heading {
+  color: #bdf5e9;
+}
+
+.lane-control-speed {
+  color: rgb(213 234 239 / 55%);
+  font-size: 6px;
+}
+
+.lane-control-speed span:last-child,
+.lane-control-heading span:last-child {
+  color: #e4f8f2;
+}
+
+.lane-control-card .contact-status {
+  gap: 12px;
+}
+
+.lane-current-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #e5a37e;
+  font-size: 6px;
+}
+
+.lane-current-status.is-flowing {
+  color: #bdf5e9;
+}
+
+.lane-current-status.is-misaligned {
+  color: #ff9295;
+}
+
+.lane-current-status .current-status-dot {
+  background: #e88c66;
+}
+
+.lane-current-status.is-flowing .current-status-dot {
+  background: #85ead9;
+  box-shadow: 0 0 7px rgb(133 234 217 / 75%);
+}
+
+.lane-current-status.is-misaligned .current-status-dot {
+  background: #ff535b;
+  box-shadow: 0 0 7px rgb(255 72 88 / 85%);
+}
+
+.lane-control-hint {
+  margin: 0;
+  color: rgb(213 234 239 / 48%);
+  font-size: 6px;
+  text-align: right;
+}
+
 .tutorial-panel {
   position: absolute;
   z-index: 1;
@@ -410,7 +507,25 @@ body {
   cursor: pointer;
 }
 
-.outcome-restart:focus-visible {
+.outcome-continue {
+  padding: 10px 16px;
+  border: 1px solid rgb(133 234 217 / 55%);
+  border-radius: 3px;
+  background: rgb(15 44 56 / 75%);
+  color: #bdf5e9;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.outcome-card button {
+  display: block;
+  margin: 8px auto 0;
+}
+
+.outcome-restart:focus-visible,
+.outcome-continue:focus-visible {
   outline: 1px solid #bdf5e9;
   outline-offset: 3px;
 }
@@ -715,6 +830,30 @@ h1 span {
     min-height: 0;
     font-size: 10px;
     line-height: 1.35;
+  }
+
+  .dual-lane-controls {
+    top: 212px;
+    right: 18px;
+    left: 18px;
+    width: auto;
+    gap: 8px;
+    transform: none;
+  }
+
+  .lane-control-card {
+    gap: 5px;
+    padding: 8px 7px;
+    font-size: 6px;
+  }
+
+  .lane-control-card .contact-status {
+    gap: 6px;
+  }
+
+  .lane-control-hint,
+  .lane-control-speed {
+    font-size: 5px;
   }
 
   .battery-panel {
