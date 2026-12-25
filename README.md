@@ -18,7 +18,11 @@ Then visit `http://localhost:8000`.
 - Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
 - Move the mouse horizontally to steer the boat between icebergs.
 - Hold **Shift** to dash: rotor speed temporarily increases by 1.75× (up to 6 rad/s), and fjord motion speeds up. Release Shift or deplete either cell to end the dash.
-- Press **R** to restart the level, restoring the rotor, boat, brushes, batteries, and obstacles.
+- Press **R** to restart Level 1, including its tutorial.
+
+## Level 1 tutorial
+
+The guided tutorial introduces the single commutator, rotor rotation, brush alignment, and maintaining direct current before releasing the player into the fjord. Complete each prompt with **Continue**, or choose **Skip** to start the level immediately. A single slow iceberg appears during the obstacle lesson; normal calving and its difficulty ramp begin after the tutorial. Dashing is unavailable until the tutorial ends.
 
 ## Batteries
 

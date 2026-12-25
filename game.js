@@ -8,6 +8,13 @@ const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeedOutput = document.querySelector("#rotor-speed");
 const batteryPanel = document.querySelector(".battery-panel");
 const batteryModeOutput = document.querySelector("#battery-mode");
+const gameShell = document.querySelector(".game-shell");
+const tutorialPanel = document.querySelector("#tutorial-panel");
+const tutorialHeading = document.querySelector("#tutorial-title");
+const tutorialInstruction = document.querySelector("#tutorial-instruction");
+const tutorialProgress = document.querySelector("#tutorial-progress");
+const tutorialNext = document.querySelector("#tutorial-next");
+const tutorialSkip = document.querySelector("#tutorial-skip");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
@@ -41,8 +48,23 @@ const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
 const segmentAngle = fullRotation / segmentCount;
-const initialIcebergs = [
-  { x: 0.42, y: 0.53, drift: 0.03, speed: 0.04, size: 0.034, calvingRemaining: 0.6 },
+const tutorialSteps = [
+  {
+    title: "01 · ROTOR",
+    instruction: "One commutator unit is active. The rotor turns automatically; watch its position and speed readouts demonstrate rotation.",
+  },
+  {
+    title: "02 · BRUSH ALIGNMENT",
+    instruction: "Brushes must match the rotor segments. Click L/R or press Q/E to flip one; Space flips both. Align until CURRENT FLOW appears.",
+  },
+  {
+    title: "03 · DIRECT CURRENT",
+    instruction: "Current flows while both brushes stay aligned. When rotation interrupts the circuit, use Space to realign both brushes.",
+  },
+  {
+    title: "04 · ICEBERGS",
+    instruction: "A slow iceberg will calve from the glacier. Move the mouse horizontally to steer the boat and avoid impacts.",
+  },
 ];
 const playerBoat = { x: 0.5, targetX: 0.5, y: 0.67, radius: 0.024 };
 const impactParticles = [];
@@ -66,12 +88,18 @@ let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
 let lastSparkAt = -Infinity;
 let audioContext = null;
-let icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
+let icebergs = [];
 let icebergSpawnTimer = 0;
 let levelElapsed = 0;
 let collisionCooldown = 0;
 let collisionSlowdownRemaining = 0;
 let collisionFlashRemaining = 0;
+let tutorialActive = true;
+let tutorialStep = 0;
+let tutorialStepElapsed = 0;
+let tutorialCanAdvance = false;
+let tutorialSavedRotorSpeed = null;
+let tutorialSpeedAdjusted = false;
 let brushPolarities = { left: -1, right: -1 };
 
 function detectBrushContact(angle, brushAngle, polarity) {
@@ -122,6 +150,74 @@ function updateCurrentStatus(contacts) {
   );
 }
 
+function renderTutorialStep() {
+  const step = tutorialSteps[tutorialStep];
+  tutorialHeading.textContent = step.title;
+  tutorialInstruction.textContent = step.instruction;
+  tutorialProgress.textContent = `${String(tutorialStep + 1).padStart(2, "0")} / ${String(tutorialSteps.length).padStart(2, "0")}`;
+  tutorialNext.textContent = tutorialStep === tutorialSteps.length - 1 ? "START LEVEL" : "CONTINUE";
+  tutorialNext.disabled = !tutorialCanAdvance;
+}
+
+function enterTutorialStep(step) {
+  if (tutorialStep === 0 && step === 1) {
+    tutorialSavedRotorSpeed = rotorSpeed;
+    tutorialSpeedAdjusted = false;
+    rotorSpeed = minimumRotorSpeed;
+  }
+  if (step === 3) {
+    restoreTutorialSpeed();
+    spawnTutorialIceberg();
+  }
+
+  tutorialStep = step;
+  tutorialStepElapsed = 0;
+  tutorialCanAdvance = step === tutorialSteps.length - 1;
+  renderTutorialStep();
+}
+
+function restoreTutorialSpeed() {
+  if (tutorialSavedRotorSpeed !== null && !tutorialSpeedAdjusted) {
+    rotorSpeed = tutorialSavedRotorSpeed;
+  }
+  tutorialSavedRotorSpeed = null;
+  tutorialSpeedAdjusted = false;
+}
+
+function finishTutorial() {
+  restoreTutorialSpeed();
+  tutorialActive = false;
+  tutorialPanel.hidden = true;
+  gameShell.classList.remove("is-tutorial");
+  levelElapsed = 0;
+  icebergSpawnTimer = 0;
+  if (icebergs.length === 0) spawnCalvingIceberg(0);
+}
+
+function updateTutorialProgress(elapsed) {
+  if (!tutorialActive || tutorialStep !== 0 || tutorialCanAdvance) return;
+  tutorialStepElapsed += elapsed;
+  if (tutorialStepElapsed < 2) return;
+
+  tutorialCanAdvance = true;
+  tutorialInstruction.textContent = "The rotor is turning and the angle readout is changing. Continue to practice brush alignment.";
+  tutorialNext.disabled = false;
+}
+
+function recordTutorialAlignment(aligned, flippedBoth) {
+  if (!tutorialActive || !aligned) return;
+
+  if (tutorialStep === 1) {
+    tutorialInstruction.textContent = "Both brushes are aligned and current is flowing. Continue to learn how to maintain it.";
+    tutorialCanAdvance = true;
+    tutorialNext.disabled = false;
+  } else if (tutorialStep === 2 && flippedBoth) {
+    tutorialInstruction.textContent = "Good. When rotation interrupts current, press Space to realign both brushes. Continue to obstacles.";
+    tutorialCanAdvance = true;
+    tutorialNext.disabled = false;
+  }
+}
+
 function flipBrush(side) {
   brushPolarities[side] *= -1;
 }
@@ -160,9 +256,11 @@ function playAlignmentSound(aligned) {
   oscillator.stop(start + duration);
 }
 
-function playAlignmentFeedback() {
+function playAlignmentFeedback(flippedBoth = false) {
   const contacts = getBrushContacts();
-  playAlignmentSound(contacts.left.aligned && contacts.right.aligned);
+  const aligned = contacts.left.aligned && contacts.right.aligned;
+  playAlignmentSound(aligned);
+  recordTutorialAlignment(aligned, flippedBoth);
 }
 
 function flipBrushWithFeedback(side) {
@@ -172,13 +270,17 @@ function flipBrushWithFeedback(side) {
 
 function flipBothBrushesWithFeedback() {
   flipBothBrushes();
-  playAlignmentFeedback();
+  playAlignmentFeedback(true);
 }
 
 function adjustRotorSpeed(direction) {
+  const previousSpeed = rotorSpeed;
   rotorSpeed = Math.round(
     Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
   ) / 10;
+  if (tutorialActive && tutorialSavedRotorSpeed !== null && rotorSpeed !== previousSpeed) {
+    tutorialSpeedAdjusted = true;
+  }
 }
 
 function getEffectiveRotorSpeed() {
@@ -187,7 +289,7 @@ function getEffectiveRotorSpeed() {
 }
 
 function startDash() {
-  if (isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
+  if (tutorialActive || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
   isDashing = true;
 }
 
@@ -232,6 +334,50 @@ function updateBatteryHUD(elapsed) {
   batteryPanel.classList.toggle("is-collision", mode === "impact");
 }
 
+function addCalvingParticles(iceberg) {
+  for (let particle = 0; particle < 7; particle += 1) {
+    const angle = (Math.PI * 2 * particle) / 7 + Math.random() * 0.3;
+    const speed = 25 + Math.random() * 65;
+    impactParticles.push({
+      x: iceberg.x * width,
+      y: iceberg.y * height,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      remaining: 0.25 + Math.random() * 0.2,
+      lifetime: 0.45,
+    });
+  }
+}
+
+function spawnCalvingIceberg(difficulty) {
+  const direction = Math.random() < 0.5 ? 1 : -1;
+  const iceberg = {
+    x: direction > 0 ? 0.42 : 0.58,
+    y: 0.53,
+    drift: direction * (0.018 + difficulty * 0.008 + Math.random() * 0.006),
+    speed: 0.04 + difficulty * 0.025 + Math.random() * 0.018,
+    size: 0.026 + difficulty * 0.012 + Math.random() * 0.018,
+    calvingRemaining: 0.6,
+  };
+  icebergs.push(iceberg);
+  addCalvingParticles(iceberg);
+}
+
+function spawnTutorialIceberg() {
+  if (icebergs.length > 0) return;
+  const direction = Math.random() < 0.5 ? 1 : -1;
+  const iceberg = {
+    x: direction > 0 ? 0.42 : 0.58,
+    y: 0.53,
+    drift: direction * 0.008,
+    speed: 0.022,
+    size: 0.026,
+    calvingRemaining: 0.6,
+  };
+  icebergs.push(iceberg);
+  addCalvingParticles(iceberg);
+}
+
 function updateIcebergs(elapsed) {
   levelElapsed += elapsed;
   playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
@@ -248,34 +394,15 @@ function updateIcebergs(elapsed) {
     if (iceberg.y > 1.05) icebergs.splice(index, 1);
   }
 
+  if (tutorialActive) return;
+
   const difficulty = Math.min(levelElapsed / 90, 1);
   const spawnInterval = 3 - difficulty * 1.5;
   const maximumIcebergs = 6 + Math.floor(difficulty * 3);
   icebergSpawnTimer += elapsed;
   if (icebergSpawnTimer >= spawnInterval && icebergs.length < maximumIcebergs) {
     icebergSpawnTimer -= spawnInterval;
-    const direction = Math.random() < 0.5 ? 1 : -1;
-    const iceberg = {
-      x: direction > 0 ? 0.42 : 0.58,
-      y: 0.53,
-      drift: direction * (0.018 + difficulty * 0.008 + Math.random() * 0.006),
-      speed: 0.04 + difficulty * 0.025 + Math.random() * 0.018,
-      size: 0.026 + difficulty * 0.012 + Math.random() * 0.018,
-      calvingRemaining: 0.6,
-    };
-    icebergs.push(iceberg);
-    for (let particle = 0; particle < 7; particle += 1) {
-      const angle = (Math.PI * 2 * particle) / 7 + Math.random() * 0.3;
-      const speed = 25 + Math.random() * 65;
-      impactParticles.push({
-        x: iceberg.x * width,
-        y: iceberg.y * height,
-        velocityX: Math.cos(angle) * speed,
-        velocityY: Math.sin(angle) * speed,
-        remaining: 0.25 + Math.random() * 0.2,
-        lifetime: 0.45,
-      });
-    }
+    spawnCalvingIceberg(difficulty);
   }
 }
 
@@ -329,7 +456,7 @@ function restartLevel() {
   isDashing = false;
   playerBoat.x = 0.5;
   playerBoat.targetX = 0.5;
-  icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
+  icebergs = [];
   icebergSpawnTimer = 0;
   levelElapsed = 0;
   collisionCooldown = 0;
@@ -346,6 +473,15 @@ function restartLevel() {
   previousFrame = null;
   displayedRotorAngle = -1;
   displayedRotorSpeed = -1;
+  tutorialActive = true;
+  tutorialStep = 0;
+  tutorialStepElapsed = 0;
+  tutorialCanAdvance = false;
+  tutorialSavedRotorSpeed = null;
+  tutorialSpeedAdjusted = false;
+  gameShell.classList.add("is-tutorial");
+  tutorialPanel.hidden = false;
+  renderTutorialStep();
 }
 
 function resizeCanvas() {
@@ -932,6 +1068,7 @@ function frame(timestamp) {
   const elapsed = firstFrame ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   const delta = firstFrame ? 1 : elapsed * 60;
   previousFrame = timestamp;
+  updateTutorialProgress(elapsed);
   collisionCooldown = Math.max(0, collisionCooldown - elapsed);
   collisionSlowdownRemaining = Math.max(0, collisionSlowdownRemaining - elapsed);
   collisionFlashRemaining = Math.max(0, collisionFlashRemaining - elapsed);
@@ -965,6 +1102,15 @@ function frame(timestamp) {
   window.requestAnimationFrame(frame);
 }
 
+tutorialNext.addEventListener("click", () => {
+  if (tutorialNext.disabled) return;
+  if (tutorialStep === tutorialSteps.length - 1) {
+    finishTutorial();
+  } else {
+    enterTutorialStep(tutorialStep + 1);
+  }
+});
+tutorialSkip.addEventListener("click", finishTutorial);
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 window.addEventListener("keydown", (event) => {
@@ -1003,4 +1149,5 @@ window.addEventListener("pointermove", (event) => {
 });
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
+renderTutorialStep();
 window.requestAnimationFrame(frame);

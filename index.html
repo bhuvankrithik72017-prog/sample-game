@@ -12,7 +12,7 @@
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
+    <main class="game-shell is-tutorial">
       <canvas id="game-canvas" aria-label="A glacial fjord with a rotating commutator rig and a mouse-steered boat avoiding floating icebergs"></canvas>
       <header class="top-bar">
         <a class="wordmark" href="#" aria-label="Fjord Commutator home">
@@ -38,6 +38,21 @@
           <div class="battery-meter" id="battery-b-meter" role="progressbar" aria-label="Battery B charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <span class="battery-fill" id="battery-b-fill"></span>
           </div>
+        </div>
+      </aside>
+
+      <aside class="tutorial-panel" id="tutorial-panel" aria-labelledby="tutorial-title">
+        <div class="tutorial-header">
+          <span>LEVEL 1 · TUTORIAL</span>
+          <button class="tutorial-skip" id="tutorial-skip" type="button">SKIP</button>
+        </div>
+        <h2 id="tutorial-title">01 · ROTOR</h2>
+        <p class="tutorial-instruction" id="tutorial-instruction" aria-live="polite">
+          One commutator unit is active. The rotor turns automatically; watch its position and speed readouts demonstrate rotation.
+        </p>
+        <div class="tutorial-actions">
+          <span id="tutorial-progress">01 / 04</span>
+          <button class="tutorial-next" id="tutorial-next" type="button" disabled>CONTINUE</button>
         </div>
       </aside>
 
