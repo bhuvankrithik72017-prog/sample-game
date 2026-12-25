@@ -282,6 +282,39 @@ function drawCommutator(time, angle, contacts) {
   context.lineTo(0.15, -0.2);
   context.stroke();
 
+  if (flowing) drawCurrentEffects(time);
+
+  context.restore();
+}
+
+function drawCurrentEffects(time) {
+  context.save();
+  context.beginPath();
+  context.moveTo(-0.59, 0.13);
+  context.lineTo(-0.45, 0.12);
+  context.lineTo(-0.36, -0.01);
+  context.lineTo(-0.31, -0.015);
+  context.lineTo(-0.18, -0.015);
+  context.arc(0, -0.015, 0.18, Math.PI, Math.PI * 2);
+  context.lineTo(0.31, -0.015);
+  context.lineTo(0.36, -0.01);
+  context.lineTo(0.45, 0.12);
+  context.lineTo(0.59, 0.13);
+
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = "rgba(109, 240, 222, 0.24)";
+  context.lineWidth = 0.085;
+  context.shadowColor = "#6df0de";
+  context.shadowBlur = 0.12;
+  context.stroke();
+
+  context.setLineDash([0.055, 0.11]);
+  context.lineDashOffset = -((time * 0.00045) % 0.165);
+  context.strokeStyle = "#d7fff6";
+  context.lineWidth = 0.027;
+  context.shadowBlur = 0.07;
+  context.stroke();
   context.restore();
 }
 
