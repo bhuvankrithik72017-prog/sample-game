@@ -78,6 +78,121 @@ function drawIcePlatform(x, y, halfWidth, halfHeight) {
   );
 }
 
+function drawCommutator(time) {
+  const unit = Math.min(width, height) * 0.12;
+  const pulse = 0.65 + (Math.sin(time * 0.008) + 1) * 0.16;
+
+  context.save();
+  context.translate(width * 0.52, height * 0.785);
+  context.scale(unit, unit);
+
+  context.fillStyle = "rgba(6, 24, 36, 0.34)";
+  context.beginPath();
+  context.ellipse(0, 0.48, 0.9, 0.14, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = "#203d4a";
+  context.lineWidth = 0.085;
+  context.beginPath();
+  context.roundRect(-0.78, -0.36, 1.56, 0.72, 0.13);
+  context.fillStyle = "#243d48";
+  context.fill();
+  context.stroke();
+
+  const casing = context.createLinearGradient(0, -0.33, 0, 0.32);
+  casing.addColorStop(0, "#e1e8df");
+  casing.addColorStop(0.48, "#92a9a8");
+  casing.addColorStop(1, "#536e77");
+  context.beginPath();
+  context.roundRect(-0.69, -0.29, 1.38, 0.57, 0.1);
+  context.fillStyle = casing;
+  context.fill();
+  context.strokeStyle = "rgba(231, 246, 239, 0.75)";
+  context.lineWidth = 0.025;
+  context.stroke();
+
+  context.strokeStyle = "#d89c61";
+  context.lineWidth = 0.035;
+  context.beginPath();
+  context.moveTo(-0.58, 0.12);
+  context.lineTo(-0.45, 0.12);
+  context.lineTo(-0.36, -0.01);
+  context.moveTo(0.58, 0.12);
+  context.lineTo(0.45, 0.12);
+  context.lineTo(0.36, -0.01);
+  context.stroke();
+
+  for (const side of [-1, 1]) {
+    context.fillStyle = "#344b52";
+    context.fillRect(side * 0.43 - 0.07, -0.15, 0.14, 0.25);
+    context.fillStyle = "#d99b5f";
+    context.fillRect(side * 0.4 - 0.035, -0.11, 0.07, 0.17);
+
+    context.beginPath();
+    context.arc(side * 0.59, 0.13, 0.075, 0, Math.PI * 2);
+    context.fillStyle = "#152f3a";
+    context.fill();
+    context.beginPath();
+    context.arc(side * 0.59, 0.13, 0.043, 0, Math.PI * 2);
+    context.fillStyle = side < 0 ? `rgba(116, 232, 224, ${pulse})` : `rgba(255, 190, 111, ${pulse})`;
+    context.fill();
+    context.strokeStyle = side < 0 ? "rgba(116, 232, 224, 0.45)" : "rgba(255, 190, 111, 0.45)";
+    context.lineWidth = 0.035;
+    context.beginPath();
+    context.arc(side * 0.59, 0.13, 0.105 + pulse * 0.035, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  context.beginPath();
+  context.arc(0, -0.015, 0.3, 0, Math.PI * 2);
+  context.fillStyle = "#385762";
+  context.fill();
+  context.strokeStyle = "#d4e2d9";
+  context.lineWidth = 0.045;
+  context.stroke();
+
+  context.save();
+  context.translate(0, -0.015);
+  context.rotate(time * 0.0018);
+  for (let blade = 0; blade < 4; blade += 1) {
+    context.rotate(Math.PI / 2);
+    context.beginPath();
+    context.moveTo(-0.045, -0.045);
+    context.lineTo(-0.095, -0.235);
+    context.lineTo(0.045, -0.27);
+    context.lineTo(0.095, -0.045);
+    context.closePath();
+    context.fillStyle = blade % 2 === 0 ? "#d4a06a" : "#e8d2a8";
+    context.fill();
+    context.strokeStyle = "rgba(35, 54, 59, 0.5)";
+    context.lineWidth = 0.018;
+    context.stroke();
+  }
+  context.restore();
+
+  const hub = context.createRadialGradient(-0.025, -0.04, 0.01, 0, -0.015, 0.09);
+  hub.addColorStop(0, "#fff0c8");
+  hub.addColorStop(0.55, "#e5a85f");
+  hub.addColorStop(1, "#805c43");
+  context.beginPath();
+  context.arc(0, -0.015, 0.09, 0, Math.PI * 2);
+  context.fillStyle = hub;
+  context.fill();
+
+  context.strokeStyle = `rgba(126, 245, 232, ${pulse})`;
+  context.lineWidth = 0.025;
+  context.beginPath();
+  context.moveTo(-0.28, -0.18);
+  context.lineTo(-0.2, -0.24);
+  context.lineTo(-0.14, -0.2);
+  context.moveTo(0.28, -0.18);
+  context.lineTo(0.21, -0.25);
+  context.lineTo(0.15, -0.2);
+  context.stroke();
+
+  context.restore();
+}
+
 function drawFjord(time) {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#102f45");
@@ -182,8 +297,8 @@ function drawFjord(time) {
 
   drawIcePlatform(0.505, 0.62, 0.036, 0.012);
   drawIcePlatform(0.55, 0.72, 0.066, 0.02);
-  drawIcePlatform(0.48, 0.84, 0.086, 0.026);
-  drawIcePlatform(0.55, 0.96, 0.12, 0.035);
+  drawIcePlatform(0.52, 0.84, 0.15, 0.045);
+  drawCommutator(time);
 }
 
 function drawSnow(delta) {
