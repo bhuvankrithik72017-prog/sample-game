@@ -3,6 +3,8 @@ const context = canvas.getContext("2d");
 const rotorAngleOutput = document.querySelector("#rotor-angle");
 const brushLeftStatus = document.querySelector("#brush-left");
 const brushRightStatus = document.querySelector("#brush-right");
+const currentStatus = document.querySelector("#current-status");
+const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeed = 1.8;
 const segmentCount = 8;
 const segmentGap = 0.2;
@@ -21,29 +23,64 @@ const snowflakes = Array.from({ length: 75 }, () => ({
 let width = 0;
 let height = 0;
 let previousFrame = 0;
-let rotorAngle = 0;
+let rotorAngle = 0.2;
 let displayedRotorAngle = -1;
+let brushPolarities = { left: -1, right: -1 };
 
-function detectBrushContact(angle, brushAngle) {
+function detectBrushContact(angle, brushAngle, polarity) {
   const relativeAngle = ((brushAngle - angle) % fullRotation + fullRotation) % fullRotation;
   const segment = Math.floor(relativeAngle / segmentAngle);
   const positionInSegment = relativeAngle % segmentAngle;
+  const active = positionInSegment >= segmentGap / 2 && positionInSegment <= segmentAngle - segmentGap / 2;
+  const segmentPolarity = segment % 2 === 0 ? 1 : -1;
   return {
-    active: positionInSegment >= segmentGap / 2 && positionInSegment <= segmentAngle - segmentGap / 2,
+    active,
+    aligned: active && polarity === segmentPolarity,
     segment,
+    polarity,
   };
 }
 
 function updateBrushStatus(element, contact, side) {
-  const state = `${contact.active}-${contact.segment}`;
+  const state = `${contact.active}-${contact.aligned}-${contact.segment}-${contact.polarity}`;
   if (element.dataset.contactState === state) return;
 
   element.dataset.contactState = state;
+  element.querySelector(".brush-polarity").textContent = contact.polarity === 1 ? "+" : "−";
+  element.setAttribute("aria-pressed", String(contact.polarity === 1));
   element.classList.toggle("is-contacting", contact.active);
+  element.classList.toggle("is-aligned", contact.aligned);
+  element.classList.toggle("is-misaligned", contact.active && !contact.aligned);
   element.setAttribute(
     "aria-label",
-    `${side} brush ${contact.active ? "contacting" : "not contacting"} segment ${contact.segment + 1}`,
+    `${side} brush polarity ${contact.polarity === 1 ? "positive" : "negative"}, ${
+      contact.active ? contact.aligned ? "aligned with" : "misaligned with" : "not contacting"
+    } segment ${contact.segment + 1}. Click to flip.`,
   );
+}
+
+function updateCurrentStatus(contacts) {
+  const flowing = contacts.left.aligned && contacts.right.aligned;
+  const touching = contacts.left.active && contacts.right.active;
+  const state = flowing ? "flowing" : touching ? "misaligned" : "no-contact";
+  if (currentStatus.dataset.state === state) return;
+
+  currentStatus.dataset.state = state;
+  currentStatus.classList.toggle("is-flowing", flowing);
+  currentFlowOutput.textContent = flowing ? "CURRENT FLOW" : touching ? "MISALIGNED" : "NO CONTACT";
+  currentStatus.setAttribute(
+    "aria-label",
+    flowing ? "Current flow active" : touching ? "Current interrupted: brush alignment incorrect" : "Current interrupted: brush contact open",
+  );
+}
+
+function flipBrush(side) {
+  brushPolarities[side] *= -1;
+}
+
+function flipBothBrushes() {
+  flipBrush("left");
+  flipBrush("right");
 }
 
 function resizeCanvas() {
@@ -143,7 +180,8 @@ function drawCommutator(time, angle, contacts) {
   context.lineWidth = 0.025;
   context.stroke();
 
-  context.strokeStyle = "#d89c61";
+  const flowing = contacts.left.aligned && contacts.right.aligned;
+  context.strokeStyle = flowing ? "#7ee8d8" : "#d89c61";
   context.lineWidth = 0.035;
   context.beginPath();
   context.moveTo(-0.58, 0.12);
@@ -157,11 +195,11 @@ function drawCommutator(time, angle, contacts) {
   for (const side of [-1, 1]) {
     const contact = side < 0 ? contacts.left : contacts.right;
     const terminalColor = side < 0 ? "116, 232, 224" : "255, 190, 111";
-    const terminalGlow = contact.active ? pulse : 0.2;
+    const terminalGlow = contact.aligned ? pulse : contact.active ? 0.42 : 0.2;
 
     context.fillStyle = "#344b52";
     context.fillRect(side * 0.43 - 0.07, -0.15, 0.14, 0.25);
-    context.fillStyle = contact.active ? "#bdf5e9" : "#d99b5f";
+    context.fillStyle = contact.aligned ? "#bdf5e9" : contact.active ? "#ee9b70" : "#d99b5f";
     context.fillRect(side * 0.31 - 0.05, -0.075, 0.1, 0.12);
 
     context.beginPath();
@@ -216,7 +254,7 @@ function drawCommutator(time, angle, contacts) {
     context.arc(0, 0, 0.278, start, end);
     context.arc(0, 0, 0.218, end, start, true);
     context.closePath();
-    context.fillStyle = segment % 2 === 0 ? "#d59a60" : "#e4b77b";
+    context.fillStyle = segment % 2 === 0 ? "#d59a60" : "#87b9b8";
     context.fill();
     context.strokeStyle = "#334c53";
     context.lineWidth = 0.012;
@@ -233,7 +271,7 @@ function drawCommutator(time, angle, contacts) {
   context.fillStyle = hub;
   context.fill();
 
-  context.strokeStyle = `rgba(126, 245, 232, ${pulse})`;
+  context.strokeStyle = `rgba(126, 245, 232, ${contacts.left.aligned && contacts.right.aligned ? pulse : 0.16})`;
   context.lineWidth = 0.025;
   context.beginPath();
   context.moveTo(-0.28, -0.18);
@@ -385,16 +423,31 @@ function frame(timestamp) {
   }
 
   const contacts = {
-    left: detectBrushContact(rotorAngle, Math.PI),
-    right: detectBrushContact(rotorAngle, 0),
+    left: detectBrushContact(rotorAngle, Math.PI, brushPolarities.left),
+    right: detectBrushContact(rotorAngle, 0, brushPolarities.right),
   };
   updateBrushStatus(brushLeftStatus, contacts.left, "Left");
   updateBrushStatus(brushRightStatus, contacts.right, "Right");
+  updateCurrentStatus(contacts);
 
   drawFjord(timestamp, rotorAngle, contacts);
   drawSnow(delta);
   window.requestAnimationFrame(frame);
 }
+
+brushLeftStatus.addEventListener("click", () => flipBrush("left"));
+brushRightStatus.addEventListener("click", () => flipBrush("right"));
+window.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  if (event.code === "KeyQ") {
+    flipBrush("left");
+  } else if (event.code === "KeyE") {
+    flipBrush("right");
+  } else if (event.code === "Space") {
+    event.preventDefault();
+    flipBothBrushes();
+  }
+});
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();

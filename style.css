@@ -174,7 +174,7 @@ h1 span {
 .rotor-readout {
   position: absolute;
   top: 78.5%;
-  left: calc(52% + clamp(47px, 7vw, 90px));
+  left: calc(52% + clamp(35px, 7vw, 90px));
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -206,8 +206,19 @@ h1 span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: rgb(213 234 239 / 55%);
+  font: inherit;
   font-size: 7px;
+  cursor: pointer;
+}
+
+.contact-indicator:focus-visible {
+  border-radius: 2px;
+  outline: 1px solid #bdf5e9;
+  outline-offset: 3px;
 }
 
 .contact-dot {
@@ -224,6 +235,50 @@ h1 span {
 .contact-indicator.is-contacting .contact-dot {
   background: #85ead9;
   box-shadow: 0 0 7px rgb(133 234 217 / 75%);
+}
+
+.contact-indicator.is-misaligned .contact-dot {
+  background: #ee9b70;
+  box-shadow: 0 0 7px rgb(238 155 112 / 65%);
+}
+
+.brush-polarity {
+  color: #d4e2d9;
+}
+
+.current-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 3px;
+  border-top: 1px solid rgb(206 234 239 / 18%);
+  color: #e5a37e;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.current-status.is-flowing {
+  color: #bdf5e9;
+}
+
+.current-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e88c66;
+}
+
+.current-status.is-flowing .current-status-dot {
+  background: #85ead9;
+  box-shadow: 0 0 7px rgb(133 234 217 / 75%);
+}
+
+.control-hint {
+  padding-top: 2px;
+  color: rgb(213 234 239 / 54%);
+  font-size: 5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .bottom-bar {
@@ -316,6 +371,14 @@ h1 span {
 
   .coordinates {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .control-hint {
+    max-width: 88px;
+    line-height: 1.4;
+    white-space: normal;
   }
 }
 

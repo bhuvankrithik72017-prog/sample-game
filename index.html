@@ -30,15 +30,20 @@
 
       <div class="rotor-readout" aria-label="Rotor position">
         <span>ROTOR POSITION</span>
-        <span class="rotor-angle" id="rotor-angle">000°</span>
+        <span class="rotor-angle" id="rotor-angle">011°</span>
         <div class="contact-status" aria-label="Brush contacts">
-          <span class="contact-indicator" id="brush-left" aria-label="Left brush not contacting">
-            <span class="contact-dot" aria-hidden="true"></span>L
-          </span>
-          <span class="contact-indicator" id="brush-right" aria-label="Right brush not contacting">
-            <span class="contact-dot" aria-hidden="true"></span>R
-          </span>
+          <button class="contact-indicator is-contacting is-aligned" id="brush-left" type="button" aria-label="Flip left brush polarity. Current polarity negative." aria-pressed="false">
+            <span class="contact-dot" aria-hidden="true"></span><span>L</span><span class="brush-polarity">−</span>
+          </button>
+          <button class="contact-indicator is-contacting is-aligned" id="brush-right" type="button" aria-label="Flip right brush polarity. Current polarity negative." aria-pressed="false">
+            <span class="contact-dot" aria-hidden="true"></span><span>R</span><span class="brush-polarity">−</span>
+          </button>
         </div>
+        <div class="current-status is-flowing" id="current-status" aria-label="Current flow active">
+          <span class="current-status-dot" aria-hidden="true"></span>
+          <span id="current-flow">CURRENT FLOW</span>
+        </div>
+        <span class="control-hint">CLICK L/R · Q/E FLIP · SPACE BOTH</span>
       </div>
 
       <footer class="bottom-bar">
