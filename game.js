@@ -88,6 +88,28 @@ const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
 const segmentAngle = fullRotation / segmentCount;
+const currentFlowPath = [
+  [-0.59, 0.13],
+  [-0.45, 0.12],
+  [-0.36, -0.01],
+  [-0.31, -0.015],
+  [-0.18, -0.015],
+  [-0.166, -0.084],
+  [-0.127, -0.142],
+  [0, -0.195],
+  [0.127, -0.142],
+  [0.166, -0.084],
+  [0.18, -0.015],
+  [0.31, -0.015],
+  [0.36, -0.01],
+  [0.45, 0.12],
+  [0.59, 0.13],
+];
+const splitChannelPolygons = [
+  [[0.45, 0.55], [0.495, 0.55], [0.48, 0.73], [0.45, 1], [0.27, 1], [0.39, 0.73]],
+  [[0.505, 0.55], [0.55, 0.55], [0.61, 0.73], [0.73, 1], [0.55, 1], [0.52, 0.73]],
+];
+const splitChannelDivider = [[0.495, 0.55], [0.505, 0.55], [0.55, 1], [0.45, 1]];
 const tutorialSteps = [
   {
     title: "01 · ROTOR",
@@ -121,6 +143,7 @@ const snowflakes = Array.from({ length: 75 }, () => ({
 let width = 0;
 let height = 0;
 let previousFrame = null;
+let animationFrameId = null;
 let rotorSpeed = initialRotorSpeed;
 let isDashing = false;
 let rotorAngle = initialRotorAngle;
@@ -214,13 +237,14 @@ function updateLevelTimer(elapsed) {
   displayedTimerSecond = totalSeconds;
 }
 
-function updateLevelProgress(elapsed, contacts) {
+function updateLevelProgress(elapsed, contacts, laneTwoContacts = null) {
   if (!levelStarted || levelOutcome || isPaused) return;
   updateLevelTimer(elapsed);
 
-  const systems = currentLevel === 2 ? [contacts, getBrushContacts(2)] : [contacts];
-  const flowingSystems = systems.map((system) => system.left.aligned && system.right.aligned);
-  const flowing = flowingSystems.every(Boolean);
+  const laneOneFlowing = contacts.left.aligned && contacts.right.aligned;
+  const secondContacts = currentLevel === 2 ? laneTwoContacts ?? getBrushContacts(2) : null;
+  const laneTwoFlowing = currentLevel !== 2 || (secondContacts.left.aligned && secondContacts.right.aligned);
+  const flowing = laneOneFlowing && laneTwoFlowing;
   if (flowing) {
     interruptionDuration = 0;
     levelProgress = Math.min(1, levelProgress + elapsed / targetProgressSeconds);
@@ -237,15 +261,12 @@ function updateLevelProgress(elapsed, contacts) {
   }
 
   const interruptionTime = Math.max(0, Math.ceil(interruptionGraceSeconds - interruptionDuration));
-  const brokenSystems = flowingSystems
-    .map((systemIsFlowing, index) => systemIsFlowing ? -1 : index + 1)
-    .filter((lane) => lane > 0);
   const status = flowing
     ? currentLevel === 2 ? "BOTH CURRENTS FLOWING · KEEP ALIGNMENT" : "CURRENT FLOWING · KEEP ALIGNMENT"
-    : brokenSystems.length === 2
+    : currentLevel === 2 && !laneOneFlowing && !laneTwoFlowing
       ? `BOTH CURRENTS INTERRUPTED · REALIGN IN ${interruptionTime}S`
       : currentLevel === 2
-        ? `LANE ${brokenSystems[0]} INTERRUPTED · REALIGN IN ${interruptionTime}S`
+        ? `LANE ${laneOneFlowing ? 2 : 1} INTERRUPTED · REALIGN IN ${interruptionTime}S`
         : `CURRENT INTERRUPTED · REALIGN IN ${interruptionTime}S`;
   if (levelCondition.textContent !== status) levelCondition.textContent = status;
 
@@ -711,6 +732,7 @@ function restartLevel() {
   } else {
     updateLevelProgress(0, getBrushContacts());
   }
+  scheduleGameFrame();
 }
 
 function startLevelTwo() {
@@ -732,7 +754,9 @@ function setPaused(paused) {
     stopDash();
     resumeButton.focus({ preventScroll: true });
   } else {
+    previousFrame = null;
     pauseButton.focus({ preventScroll: true });
+    scheduleGameFrame();
   }
 }
 
@@ -1099,32 +1123,15 @@ function drawCurrentEffects(time) {
   context.shadowBlur = 0.07;
   context.stroke();
 
-  const path = [
-    [-0.59, 0.13],
-    [-0.45, 0.12],
-    [-0.36, -0.01],
-    [-0.31, -0.015],
-    [-0.18, -0.015],
-    [-0.166, -0.084],
-    [-0.127, -0.142],
-    [0, -0.195],
-    [0.127, -0.142],
-    [0.166, -0.084],
-    [0.18, -0.015],
-    [0.31, -0.015],
-    [0.36, -0.01],
-    [0.45, 0.12],
-    [0.59, 0.13],
-  ];
   context.fillStyle = "#e5fff9";
   context.shadowColor = "#7affeb";
   context.shadowBlur = 0.11;
   for (let indicator = 0; indicator < 4; indicator += 1) {
-    const position = ((time * 0.00045 + indicator / 4) % 1) * (path.length - 1);
+    const position = ((time * 0.00045 + indicator / 4) % 1) * (currentFlowPath.length - 1);
     const segment = Math.floor(position);
     const progress = position - segment;
-    const from = path[segment];
-    const to = path[Math.min(segment + 1, path.length - 1)];
+    const from = currentFlowPath[segment];
+    const to = currentFlowPath[Math.min(segment + 1, currentFlowPath.length - 1)];
     context.beginPath();
     context.arc(
       from[0] + (to[0] - from[0]) * progress,
@@ -1138,31 +1145,36 @@ function drawCurrentEffects(time) {
   context.restore();
 }
 
-function updateAlignmentSparks(time, elapsed, systems) {
-  const misalignedSystems = systems.flatMap(({ lane, contacts }) => {
-    const sides = [];
-    if (contacts.left.active && !contacts.left.aligned) sides.push({ lane, side: -1 });
-    if (contacts.right.active && !contacts.right.aligned) sides.push({ lane, side: 1 });
-    return sides;
-  });
+function addAlignmentSparks(lane, side) {
+  for (let index = 0; index < 3; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.2 + Math.random() * 1.2;
+    const lifetime = 0.22 + Math.random() * 0.18;
+    alignmentSparks.push({
+      x: side * 0.59,
+      y: 0.13,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      lifetime,
+      remaining: lifetime,
+      lane,
+    });
+  }
+}
 
-  if (misalignedSystems.length > 0 && time - lastSparkAt >= 65) {
-    for (const { lane, side } of misalignedSystems) {
-      for (let index = 0; index < 3; index += 1) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 1.2 + Math.random() * 1.2;
-        const lifetime = 0.22 + Math.random() * 0.18;
-        alignmentSparks.push({
-          x: side * 0.59,
-          y: 0.13,
-          velocityX: Math.cos(angle) * speed,
-          velocityY: Math.sin(angle) * speed,
-          lifetime,
-          remaining: lifetime,
-          lane,
-        });
-      }
-    }
+function updateAlignmentSparks(time, elapsed, laneOneContacts, laneTwoContacts) {
+  const laneOneLeftMisaligned = laneOneContacts.left.active && !laneOneContacts.left.aligned;
+  const laneOneRightMisaligned = laneOneContacts.right.active && !laneOneContacts.right.aligned;
+  const laneTwoLeftMisaligned = laneTwoContacts?.left.active && !laneTwoContacts.left.aligned;
+  const laneTwoRightMisaligned = laneTwoContacts?.right.active && !laneTwoContacts.right.aligned;
+  const hasMisalignment =
+    laneOneLeftMisaligned || laneOneRightMisaligned || laneTwoLeftMisaligned || laneTwoRightMisaligned;
+
+  if (hasMisalignment && time - lastSparkAt >= 65) {
+    if (laneOneLeftMisaligned) addAlignmentSparks(1, -1);
+    if (laneOneRightMisaligned) addAlignmentSparks(1, 1);
+    if (laneTwoLeftMisaligned) addAlignmentSparks(2, -1);
+    if (laneTwoRightMisaligned) addAlignmentSparks(2, 1);
     lastSparkAt = time;
   }
 
@@ -1181,7 +1193,8 @@ function drawAlignmentSparks(lane = 1) {
   context.globalCompositeOperation = "lighter";
   context.shadowColor = "#ff4658";
   context.shadowBlur = 0.17;
-  for (const spark of alignmentSparks.filter((item) => item.lane === lane)) {
+  for (const spark of alignmentSparks) {
+    if (spark.lane !== lane) continue;
     const opacity = Math.max(0, spark.remaining / spark.lifetime);
     context.strokeStyle = `rgba(255, 83, 91, ${opacity})`;
     context.lineWidth = 0.024;
@@ -1198,16 +1211,14 @@ function drawAlignmentSparks(lane = 1) {
 }
 
 function drawSplitChannels(water, time) {
-  const lanes = [
-    [[0.45, 0.55], [0.495, 0.55], [0.48, 0.73], [0.45, 1], [0.27, 1], [0.39, 0.73]],
-    [[0.505, 0.55], [0.55, 0.55], [0.61, 0.73], [0.73, 1], [0.55, 1], [0.52, 0.73]],
-  ];
+  const lanes = splitChannelPolygons;
   drawPolygon(lanes[0], water);
   drawPolygon(lanes[1], water);
-  drawPolygon([[0.495, 0.55], [0.505, 0.55], [0.55, 1], [0.45, 1]], "#b9d3d9");
+  drawPolygon(splitChannelDivider, "#b9d3d9");
 
   const reflectionAlpha = 0.1 + Math.sin(time * 0.001) * 0.025;
-  lanes.forEach((points, laneIndex) => {
+  for (let laneIndex = 0; laneIndex < lanes.length; laneIndex += 1) {
+    const points = lanes[laneIndex];
     context.save();
     context.beginPath();
     context.moveTo(points[0][0] * width, points[0][1] * height);
@@ -1226,10 +1237,10 @@ function drawSplitChannels(water, time) {
       context.fillRect(width * centerX - lineWidth / 2 + offset, y, lineWidth, 1.2);
     }
     context.restore();
-  });
+  }
 }
 
-function drawFjord(time, angle, contacts) {
+function drawFjord(time, angle, contacts, secondaryContacts) {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#102f45");
   sky.addColorStop(0.46, "#397185");
@@ -1347,7 +1358,7 @@ function drawFjord(time, angle, contacts) {
   drawIcebergs();
   if (currentLevel === 2) {
     drawCommutator(time, angle, contacts, 0.39, 0.76, 0.075, 1);
-    drawCommutator(time, secondaryRotorAngle, getBrushContacts(2), 0.61, 0.76, 0.075, 2);
+    drawCommutator(time, secondaryRotorAngle, secondaryContacts, 0.61, 0.76, 0.075, 2);
   } else {
     drawCommutator(time, angle, contacts);
   }
@@ -1371,7 +1382,13 @@ function drawSnow(delta) {
   }
 }
 
+function scheduleGameFrame() {
+  if (animationFrameId !== null) return;
+  animationFrameId = window.requestAnimationFrame(frame);
+}
+
 function frame(timestamp) {
+  animationFrameId = null;
   const firstFrame = previousFrame === null;
   const elapsed = firstFrame || isPaused ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   const delta = firstFrame || isPaused ? 0 : elapsed * 60;
@@ -1411,13 +1428,10 @@ function frame(timestamp) {
   if (!levelOutcome && !isPaused) updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
-  updateLevelProgress(elapsed, contacts);
-  const sparkSystems = currentLevel === 2
-    ? [{ lane: 1, contacts }, { lane: 2, contacts: getBrushContacts(2) }]
-    : [{ lane: 1, contacts }];
-  updateAlignmentSparks(timestamp, elapsed, sparkSystems);
+  const secondContacts = currentLevel === 2 ? getBrushContacts(2) : null;
+  updateLevelProgress(elapsed, contacts, secondContacts);
+  updateAlignmentSparks(timestamp, elapsed, contacts, secondContacts);
   if (currentLevel === 2) {
-    const secondContacts = getBrushContacts(2);
     updateBrushStatus(laneOneBrushLeftStatus, contacts.left, "Lane 1 left");
     updateBrushStatus(laneOneBrushRightStatus, contacts.right, "Lane 1 right");
     updateCurrentStatus(contacts, laneOneCurrentStatus, laneOneCurrentOutput);
@@ -1430,11 +1444,11 @@ function frame(timestamp) {
     updateCurrentStatus(contacts);
   }
 
-  drawFjord(timestamp * (isDashing ? 1.4 : 1), rotorAngle, contacts);
+  drawFjord(timestamp * (isDashing ? 1.4 : 1), rotorAngle, contacts, secondContacts);
   drawPlayerBoat(timestamp);
   drawCollisionEffects();
   drawSnow(delta * (isDashing ? 1.7 : 1));
-  window.requestAnimationFrame(frame);
+  if (!isPaused && !levelOutcome) scheduleGameFrame();
 }
 
 tutorialNext.addEventListener("click", () => {
@@ -1541,4 +1555,4 @@ window.addEventListener("pointermove", (event) => {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 renderTutorialStep();
-window.requestAnimationFrame(frame);
+scheduleGameFrame();
