@@ -19,7 +19,11 @@
           <span class="wordmark-icon" aria-hidden="true">FC</span>
           <span>FIELD NOTES <span class="wordmark-divider">/</span> 01</span>
         </a>
-        <div class="live-status"><span class="status-dot"></span><span id="level-status">SYSTEM ONLINE</span></div>
+        <div class="top-actions">
+          <div class="live-status"><span class="status-dot"></span><span id="level-status">SYSTEM ONLINE</span></div>
+          <button class="hud-button" id="pause-button" type="button" aria-label="Pause game" aria-pressed="false">PAUSE</button>
+          <button class="hud-button" id="restart-button" type="button" aria-label="Restart current level">RESTART</button>
+        </div>
       </header>
 
       <aside class="battery-panel" aria-label="Dual battery levels">
@@ -44,6 +48,7 @@
       <aside class="level-objective" id="level-objective" aria-label="Level 1 objective" hidden>
         <div class="level-objective-heading">
           <span id="level-objective-title">TARGET CURRENT</span>
+          <time class="level-timer" id="level-timer" aria-label="Elapsed gameplay time">00:00</time>
           <span id="level-progress-value">0%</span>
         </div>
         <div class="level-progress-meter" id="level-progress-meter" role="progressbar" aria-label="Level completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -147,6 +152,15 @@
           <p class="outcome-description" id="outcome-description"></p>
           <button class="outcome-restart" id="outcome-restart" type="button">RESTART LEVEL</button>
           <button class="outcome-continue" id="outcome-continue" type="button" hidden>CONTINUE TO LEVEL 2</button>
+        </div>
+      </section>
+      <section class="outcome-overlay pause-overlay" id="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-heading" aria-describedby="pause-description" hidden>
+        <div class="outcome-card pause-card">
+          <p class="outcome-label">PAUSE</p>
+          <h2 id="pause-heading">GAME PAUSED</h2>
+          <p class="outcome-description" id="pause-description">Rotor, obstacles, timer, and batteries are paused.</p>
+          <button class="outcome-continue" id="resume-button" type="button">RESUME</button>
+          <button class="outcome-restart" id="pause-restart-button" type="button">RESTART LEVEL</button>
         </div>
       </section>
       <div class="frame-corner frame-corner-left" aria-hidden="true"></div>

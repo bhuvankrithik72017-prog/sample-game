@@ -67,6 +67,12 @@ body {
   justify-content: space-between;
 }
 
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .top-bar {
   top: clamp(22px, 4.5vh, 48px);
 }
@@ -114,6 +120,33 @@ body {
   align-items: center;
   gap: 9px;
   color: rgb(225 242 248 / 71%);
+}
+
+.hud-button {
+  padding: 6px 8px;
+  border: 1px solid rgb(206 234 239 / 35%);
+  border-radius: 3px;
+  background: rgb(9 31 43 / 58%);
+  color: #d8eeec;
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.hud-button:hover,
+.pause-card button:hover {
+  background: rgb(33 75 87 / 88%);
+}
+
+.hud-button:focus-visible {
+  outline: 1px solid #bdf5e9;
+  outline-offset: 2px;
+}
+
+.hud-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .battery-panel {
@@ -231,12 +264,20 @@ body {
 
 .level-objective-heading {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 7px;
   margin-bottom: 6px;
 }
 
 .level-objective-heading span:last-child {
   color: #bdf5e9;
+}
+
+.level-timer {
+  color: rgb(213 234 239 / 76%);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
 .level-progress-meter {
@@ -478,6 +519,10 @@ body {
 
 .outcome-overlay[data-outcome="victory"] .outcome-label {
   color: #a6f0d6;
+}
+
+.pause-overlay .outcome-label {
+  color: #bdf5e9;
 }
 
 .outcome-card h2 {
@@ -814,12 +859,39 @@ h1 span {
 }
 
 @media (max-width: 600px) {
+  .wordmark {
+    gap: 8px;
+    font-size: 8px;
+  }
+
+  .wordmark-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 8px;
+  }
+
+  .top-actions {
+    gap: 5px;
+  }
+
+  .live-status {
+    gap: 4px;
+    font-size: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .hud-button {
+    padding: 5px 6px;
+    font-size: 6px;
+    letter-spacing: 0.04em;
+  }
+
   .game-shell.is-tutorial .intro {
     visibility: hidden;
   }
 
   .tutorial-panel {
-    top: 122px;
+    top: 132px;
     right: 24px;
     left: 24px;
     width: auto;
@@ -857,7 +929,7 @@ h1 span {
   }
 
   .battery-panel {
-    top: 60px;
+    top: 68px;
     right: clamp(18px, 6vw, 32px);
     width: min(172px, calc(100vw - 36px));
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -896,6 +968,10 @@ h1 span {
 }
 
 @media (max-width: 360px) {
+  .live-status {
+    display: none;
+  }
+
   .control-hint {
     max-width: 88px;
     line-height: 1.4;

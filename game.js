@@ -8,6 +8,8 @@ const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeedOutput = document.querySelector("#rotor-speed");
 const batteryPanel = document.querySelector(".battery-panel");
 const batteryModeOutput = document.querySelector("#battery-mode");
+const pauseButton = document.querySelector("#pause-button");
+const restartButton = document.querySelector("#restart-button");
 const gameShell = document.querySelector(".game-shell");
 const tutorialPanel = document.querySelector("#tutorial-panel");
 const tutorialHeading = document.querySelector("#tutorial-title");
@@ -22,6 +24,7 @@ const levelProgressMeter = document.querySelector("#level-progress-meter");
 const levelProgressFill = document.querySelector("#level-progress-fill");
 const levelProgressValue = document.querySelector("#level-progress-value");
 const levelCondition = document.querySelector("#level-condition");
+const levelTimerOutput = document.querySelector("#level-timer");
 const dualLaneControls = document.querySelector("#dual-lane-controls");
 const laneOneAngleOutput = document.querySelector("#lane-one-angle");
 const laneOneSpeedOutput = document.querySelector("#lane-one-speed");
@@ -42,6 +45,9 @@ const outcomeHeading = document.querySelector("#outcome-heading");
 const outcomeDescription = document.querySelector("#outcome-description");
 const outcomeRestart = document.querySelector("#outcome-restart");
 const outcomeContinue = document.querySelector("#outcome-continue");
+const pausePanel = document.querySelector("#pause-panel");
+const resumeButton = document.querySelector("#resume-button");
+const pauseRestartButton = document.querySelector("#pause-restart-button");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
@@ -138,11 +144,14 @@ let tutorialSpeedAdjusted = false;
 let brushPolarities = { left: -1, right: -1 };
 let secondaryBrushPolarities = { left: 1, right: 1 };
 let currentLevel = 1;
+let isPaused = false;
 let levelStarted = false;
 let levelOutcome = null;
 let levelProgress = 0;
+let levelTimeElapsed = 0;
 let interruptionDuration = 0;
 let displayedLevelProgress = -1;
+let displayedTimerSecond = -1;
 
 function detectBrushContact(angle, brushAngle, polarity, gap = segmentGap) {
   const relativeAngle = ((brushAngle - angle) % fullRotation + fullRotation) % fullRotation;
@@ -192,8 +201,22 @@ function updateCurrentStatus(contacts, statusElement = currentStatus, outputElem
   );
 }
 
+function updateLevelTimer(elapsed) {
+  if (!levelStarted || levelOutcome || isPaused) return;
+  levelTimeElapsed += elapsed;
+  const totalSeconds = Math.floor(levelTimeElapsed);
+  if (totalSeconds === displayedTimerSecond) return;
+
+  const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  levelTimerOutput.textContent = `${minutes}:${seconds}`;
+  levelTimerOutput.dateTime = `PT${totalSeconds}S`;
+  displayedTimerSecond = totalSeconds;
+}
+
 function updateLevelProgress(elapsed, contacts) {
-  if (!levelStarted || levelOutcome) return;
+  if (!levelStarted || levelOutcome || isPaused) return;
+  updateLevelTimer(elapsed);
 
   const systems = currentLevel === 2 ? [contacts, getBrushContacts(2)] : [contacts];
   const flowingSystems = systems.map((system) => system.left.aligned && system.right.aligned);
@@ -236,6 +259,13 @@ function updateLevelProgress(elapsed, contacts) {
 function finishLevel(outcome, reason = "") {
   if (levelOutcome) return;
   levelOutcome = outcome;
+  isPaused = false;
+  pausePanel.hidden = true;
+  pauseButton.disabled = true;
+  pauseButton.textContent = "PAUSE";
+  pauseButton.setAttribute("aria-label", "Pause game");
+  pauseButton.setAttribute("aria-pressed", "false");
+  gameShell.classList.remove("is-paused");
   stopDash();
   outcomePanel.dataset.outcome = outcome;
   outcomeLabel.textContent = outcome === "victory" ? "LEVEL COMPLETE" : "LEVEL FAILED";
@@ -385,13 +415,13 @@ function playAlignmentFeedback(flippedBoth = false, lane = 1) {
 }
 
 function flipBrushWithFeedback(side, lane = 1) {
-  if (levelOutcome) return;
+  if (levelOutcome || isPaused) return;
   flipBrush(side, lane);
   playAlignmentFeedback(false, lane);
 }
 
 function flipBothBrushesWithFeedback() {
-  if (levelOutcome) return;
+  if (levelOutcome || isPaused) return;
   flipBothBrushes(1);
   if (currentLevel === 2) {
     flipBothBrushes(2);
@@ -409,7 +439,7 @@ function flipBothBrushesWithFeedback() {
 }
 
 function adjustRotorSpeed(direction) {
-  if (levelOutcome) return;
+  if (levelOutcome || isPaused) return;
   const previousSpeed = rotorSpeed;
   rotorSpeed = Math.round(
     Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
@@ -432,7 +462,7 @@ function getEffectiveRotorSpeed(lane = 1) {
 }
 
 function startDash() {
-  if (tutorialActive || levelOutcome || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
+  if (tutorialActive || isPaused || levelOutcome || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
   isDashing = true;
 }
 
@@ -528,7 +558,7 @@ function spawnTutorialIceberg() {
 }
 
 function updateIcebergs(elapsed) {
-  if (levelOutcome) return;
+  if (isPaused || levelOutcome) return;
   levelElapsed += elapsed;
   playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
 
@@ -573,7 +603,7 @@ function updateImpactParticles(elapsed) {
 }
 
 function checkIcebergCollisions() {
-  if (collisionCooldown > 0 || levelOutcome) return;
+  if (isPaused || collisionCooldown > 0 || levelOutcome) return;
 
   const unit = Math.min(width, height);
   for (let index = icebergs.length - 1; index >= 0; index -= 1) {
@@ -631,6 +661,7 @@ function restartLevel() {
   previousFrame = null;
   displayedRotorAngle = -1;
   displayedRotorSpeed = -1;
+  isPaused = false;
   tutorialActive = currentLevel === 1;
   tutorialStep = 0;
   tutorialStepElapsed = 0;
@@ -640,8 +671,12 @@ function restartLevel() {
   levelStarted = currentLevel === 2;
   levelOutcome = null;
   levelProgress = 0;
+  levelTimeElapsed = 0;
   interruptionDuration = 0;
   displayedLevelProgress = -1;
+  displayedTimerSecond = -1;
+  levelTimerOutput.textContent = "00:00";
+  levelTimerOutput.dateTime = "PT0S";
   levelObjective.hidden = currentLevel === 1;
   levelObjective.setAttribute(
     "aria-label",
@@ -661,7 +696,13 @@ function restartLevel() {
   chapterNumberOutput.textContent = String(currentLevel).padStart(2, "0");
   outcomePanel.hidden = true;
   outcomeContinue.hidden = true;
+  pausePanel.hidden = true;
+  pauseButton.disabled = false;
+  pauseButton.textContent = "PAUSE";
+  pauseButton.setAttribute("aria-label", "Pause game");
+  pauseButton.setAttribute("aria-pressed", "false");
   gameShell.classList.toggle("is-tutorial", tutorialActive);
+  gameShell.classList.remove("is-paused");
   gameShell.classList.toggle("is-dual-lane", currentLevel === 2);
   dualLaneControls.hidden = currentLevel !== 2;
   tutorialPanel.hidden = currentLevel === 2;
@@ -675,6 +716,28 @@ function restartLevel() {
 function startLevelTwo() {
   currentLevel = 2;
   restartLevel();
+}
+
+function setPaused(paused) {
+  if (levelOutcome && paused) return;
+  if (isPaused === paused) return;
+
+  isPaused = paused;
+  pausePanel.hidden = !paused;
+  pauseButton.textContent = paused ? "RESUME" : "PAUSE";
+  pauseButton.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+  pauseButton.setAttribute("aria-pressed", String(paused));
+  gameShell.classList.toggle("is-paused", paused);
+  if (paused) {
+    stopDash();
+    resumeButton.focus({ preventScroll: true });
+  } else {
+    pauseButton.focus({ preventScroll: true });
+  }
+}
+
+function togglePause() {
+  setPaused(!isPaused);
 }
 
 function resizeCanvas() {
@@ -1310,8 +1373,8 @@ function drawSnow(delta) {
 
 function frame(timestamp) {
   const firstFrame = previousFrame === null;
-  const elapsed = firstFrame ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
-  const delta = firstFrame ? 1 : elapsed * 60;
+  const elapsed = firstFrame || isPaused ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
+  const delta = firstFrame || isPaused ? 0 : elapsed * 60;
   previousFrame = timestamp;
   updateTutorialProgress(elapsed);
   collisionCooldown = Math.max(0, collisionCooldown - elapsed);
@@ -1345,7 +1408,7 @@ function frame(timestamp) {
     laneTwoAngleOutput.textContent = `${String(secondAngleDegrees).padStart(3, "0")}°`;
     laneTwoSpeedOutput.textContent = `${secondSpeedDegrees}°/S`;
   }
-  if (!levelOutcome) updateBatteryHUD(elapsed);
+  if (!levelOutcome && !isPaused) updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
   updateLevelProgress(elapsed, contacts);
@@ -1385,6 +1448,10 @@ tutorialNext.addEventListener("click", () => {
 tutorialSkip.addEventListener("click", finishTutorial);
 outcomeRestart.addEventListener("click", restartLevel);
 outcomeContinue.addEventListener("click", startLevelTwo);
+pauseButton.addEventListener("click", togglePause);
+restartButton.addEventListener("click", restartLevel);
+resumeButton.addEventListener("click", () => setPaused(false));
+pauseRestartButton.addEventListener("click", restartLevel);
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 laneOneBrushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left", 1));
@@ -1403,6 +1470,29 @@ window.addEventListener("keydown", (event) => {
         : (focusedIndex + direction + buttons.length) % buttons.length;
       buttons[nextIndex].focus();
     }
+    return;
+  }
+  if (isPaused) {
+    if (event.code === "Escape") {
+      event.preventDefault();
+      togglePause();
+    } else if (event.code === "KeyR") {
+      restartLevel();
+    } else if (event.code === "Tab") {
+      event.preventDefault();
+      const buttons = [resumeButton, pauseRestartButton];
+      const focusedIndex = buttons.indexOf(document.activeElement);
+      const direction = event.shiftKey ? -1 : 1;
+      const nextIndex = focusedIndex < 0
+        ? event.shiftKey ? buttons.length - 1 : 0
+        : (focusedIndex + direction + buttons.length) % buttons.length;
+      buttons[nextIndex].focus();
+    }
+    return;
+  }
+  if (event.code === "Escape") {
+    event.preventDefault();
+    togglePause();
     return;
   }
   if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
@@ -1440,7 +1530,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopDash();
 });
 window.addEventListener("pointermove", (event) => {
-  if (levelOutcome) return;
+  if (isPaused || levelOutcome) return;
   const pointerX = event.clientX / width;
   playerBoat.targetX = currentLevel === 2
     ? pointerX < 0.5
