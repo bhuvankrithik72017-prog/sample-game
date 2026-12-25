@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071b2a">
+    <title>Fjord Commutator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="game-canvas" aria-label="A quiet glacial fjord beneath the northern lights"></canvas>
+      <header class="top-bar">
+        <a class="wordmark" href="#" aria-label="Fjord Commutator home">
+          <span class="wordmark-icon" aria-hidden="true">FC</span>
+          <span>FIELD NOTES <span class="wordmark-divider">/</span> 01</span>
+        </a>
+        <div class="live-status"><span class="status-dot"></span> SYSTEM ONLINE</div>
+      </header>
+
+      <section class="intro" aria-labelledby="game-title">
+        <p class="eyebrow"><span class="eyebrow-line"></span> NORTHERN EXPEDITION&nbsp; · &nbsp;68° 12' N</p>
+        <h1 id="game-title">FJORD<br><span>COMMUTATOR</span></h1>
+        <p class="tagline">A passage through the quiet blue.</p>
+      </section>
+
+      <footer class="bottom-bar">
+        <div class="location">
+          <span class="location-label">CURRENT LOCATION</span>
+          <span class="location-name">SVALBARD <span>—</span> HIGH ARCTIC</span>
+        </div>
+        <div class="coordinates">78° 13' N&nbsp; / &nbsp;15° 38' E</div>
+        <div class="chapter"><span class="chapter-label">CHAPTER</span><span>01 <i>/</i> 04</span></div>
+      </footer>
+      <div class="frame-corner frame-corner-left" aria-hidden="true"></div>
+      <div class="frame-corner frame-corner-right" aria-hidden="true"></div>
+    </main>
+  </body>
+</html>
