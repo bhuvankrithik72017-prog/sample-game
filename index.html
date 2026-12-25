@@ -22,6 +22,25 @@
         <div class="live-status"><span class="status-dot"></span> SYSTEM ONLINE</div>
       </header>
 
+      <aside class="battery-panel" aria-label="Dual battery levels">
+        <div class="battery-heading">
+          <span>BATTERY SYSTEM</span>
+          <span class="battery-mode" id="battery-mode">RECHARGING</span>
+        </div>
+        <div class="battery-cell">
+          <div class="battery-readout"><span>CELL A</span><span id="battery-a-value">100%</span></div>
+          <div class="battery-meter" id="battery-a-meter" role="progressbar" aria-label="Battery A charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span class="battery-fill" id="battery-a-fill"></span>
+          </div>
+        </div>
+        <div class="battery-cell">
+          <div class="battery-readout"><span>CELL B</span><span id="battery-b-value">100%</span></div>
+          <div class="battery-meter" id="battery-b-meter" role="progressbar" aria-label="Battery B charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span class="battery-fill" id="battery-b-fill"></span>
+          </div>
+        </div>
+      </aside>
+
       <section class="intro" aria-labelledby="game-title">
         <p class="eyebrow"><span class="eyebrow-line"></span> NORTHERN EXPEDITION&nbsp; · &nbsp;68° 12' N</p>
         <h1 id="game-title">FJORD<br><span>COMMUTATOR</span></h1>

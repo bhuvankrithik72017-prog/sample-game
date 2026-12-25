@@ -116,6 +116,83 @@ body {
   color: rgb(225 242 248 / 71%);
 }
 
+.battery-panel {
+  position: absolute;
+  top: clamp(78px, 11vh, 104px);
+  right: clamp(24px, 5.5vw, 88px);
+  display: grid;
+  width: 184px;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgb(206 234 239 / 27%);
+  border-radius: 4px;
+  background: rgb(9 31 43 / 58%);
+  color: rgb(213 234 239 / 68%);
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.09em;
+}
+
+.battery-heading,
+.battery-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.battery-heading {
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgb(206 234 239 / 18%);
+}
+
+.battery-mode {
+  color: #bdf5e9;
+  font-size: 6px;
+}
+
+.battery-mode.is-draining {
+  color: #ffbf86;
+}
+
+.battery-cell {
+  display: grid;
+  gap: 5px;
+}
+
+.battery-readout {
+  color: rgb(213 234 239 / 65%);
+  font-size: 6px;
+}
+
+.battery-readout span:last-child {
+  color: #e4f8f2;
+  font-size: 7px;
+}
+
+.battery-meter {
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgb(206 234 239 / 24%);
+  border-radius: 4px;
+  background: rgb(5 20 29 / 72%);
+}
+
+.battery-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #62cdb9, #bdf5e9);
+  box-shadow: 0 0 8px rgb(105 242 189 / 55%);
+  transition: width 0.15s linear;
+}
+
+.battery-meter.is-low .battery-fill {
+  background: linear-gradient(90deg, #e4525b, #ff9a78);
+  box-shadow: 0 0 8px rgb(255 72 88 / 65%);
+}
+
 .status-dot {
   width: 6px;
   height: 6px;
@@ -400,6 +477,20 @@ h1 span {
 }
 
 @media (max-width: 600px) {
+  .battery-panel {
+    top: 60px;
+    right: clamp(18px, 6vw, 32px);
+    width: min(172px, calc(100vw - 36px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 7px 9px;
+  }
+
+  .battery-heading {
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
+  }
+
   .intro {
     top: 47%;
     left: 8vw;
@@ -442,5 +533,9 @@ h1 span {
 
   .contact-indicator.is-aligned .contact-dot {
     animation: none;
+  }
+
+  .battery-fill {
+    transition: none;
   }
 }

@@ -6,12 +6,34 @@ const brushRightStatus = document.querySelector("#brush-right");
 const currentStatus = document.querySelector("#current-status");
 const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeedOutput = document.querySelector("#rotor-speed");
+const batteryModeOutput = document.querySelector("#battery-mode");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
 const rotorSpeedStep = 0.3;
+const highSpeedThreshold = 2.7;
 const initialRotorAngle = 0.2;
 const alignmentSparks = [];
+const batteryCells = [
+  {
+    charge: 100,
+    drainRate: 10,
+    recoveryRate: 2,
+    meter: document.querySelector("#battery-a-meter"),
+    fill: document.querySelector("#battery-a-fill"),
+    value: document.querySelector("#battery-a-value"),
+    displayedCharge: -1,
+  },
+  {
+    charge: 100,
+    drainRate: 8,
+    recoveryRate: 2.5,
+    meter: document.querySelector("#battery-b-meter"),
+    fill: document.querySelector("#battery-b-fill"),
+    value: document.querySelector("#battery-b-value"),
+    displayedCharge: -1,
+  },
+];
 const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
@@ -144,10 +166,38 @@ function adjustRotorSpeed(direction) {
   ) / 10;
 }
 
+function updateBatteryHUD(elapsed) {
+  const draining = rotorSpeed > highSpeedThreshold;
+  const mode = draining ? "draining" : "recharging";
+  if (batteryModeOutput.dataset.mode !== mode) {
+    batteryModeOutput.dataset.mode = mode;
+    batteryModeOutput.textContent = draining ? "DASH DRAIN" : "SLOW RECHARGE";
+    batteryModeOutput.classList.toggle("is-draining", draining);
+  }
+
+  for (const cell of batteryCells) {
+    const rate = draining ? -cell.drainRate : cell.recoveryRate;
+    cell.charge = Math.max(0, Math.min(100, cell.charge + rate * elapsed));
+    cell.fill.style.width = `${cell.charge}%`;
+    cell.meter.classList.toggle("is-low", cell.charge <= 20);
+
+    const percentage = Math.round(cell.charge);
+    if (percentage !== cell.displayedCharge) {
+      cell.value.textContent = `${percentage}%`;
+      cell.meter.setAttribute("aria-valuenow", String(percentage));
+      cell.displayedCharge = percentage;
+    }
+  }
+}
+
 function restartLevel() {
   rotorAngle = initialRotorAngle;
   rotorSpeed = initialRotorSpeed;
   brushPolarities = { left: -1, right: -1 };
+  for (const cell of batteryCells) {
+    cell.charge = 100;
+    cell.displayedCharge = -1;
+  }
   alignmentSparks.length = 0;
   lastSparkAt = -Infinity;
   previousFrame = null;
@@ -637,6 +687,7 @@ function frame(timestamp) {
     rotorSpeedOutput.textContent = `${speedDegrees}°/S`;
     displayedRotorSpeed = speedDegrees;
   }
+  updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
   updateAlignmentSparks(timestamp, elapsed, contacts);
