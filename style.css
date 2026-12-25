@@ -171,6 +171,30 @@ h1 span {
   letter-spacing: 0.035em;
 }
 
+.rotor-readout {
+  position: absolute;
+  top: 78.5%;
+  left: calc(52% + clamp(47px, 7vw, 90px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid rgb(206 234 239 / 27%);
+  border-radius: 4px;
+  background: rgb(9 31 43 / 58%);
+  color: rgb(213 234 239 / 68%);
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.1em;
+  transform: translateY(-50%);
+}
+
+.rotor-readout output {
+  color: #bdf5e9;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
 .bottom-bar {
   bottom: clamp(25px, 5vh, 52px);
   min-height: 39px;

@@ -13,7 +13,7 @@
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game-canvas" aria-label="A quiet glacial fjord beneath the northern lights"></canvas>
+      <canvas id="game-canvas" aria-label="A glacial fjord beneath the northern lights, with a rotating commutator rig"></canvas>
       <header class="top-bar">
         <a class="wordmark" href="#" aria-label="Fjord Commutator home">
           <span class="wordmark-icon" aria-hidden="true">FC</span>
@@ -27,6 +27,11 @@
         <h1 id="game-title">FJORD<br><span>COMMUTATOR</span></h1>
         <p class="tagline">A passage through the quiet blue.</p>
       </section>
+
+      <div class="rotor-readout" aria-label="Rotor position">
+        <span>ROTOR POSITION</span>
+        <output id="rotor-angle">000°</output>
+      </div>
 
       <footer class="bottom-bar">
         <div class="location">

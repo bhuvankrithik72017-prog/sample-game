@@ -1,5 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
+const rotorAngleOutput = document.querySelector("#rotor-angle");
+const rotorSpeed = 1.8;
 
 const snowflakes = Array.from({ length: 75 }, () => ({
   x: Math.random(),
@@ -13,6 +15,8 @@ const snowflakes = Array.from({ length: 75 }, () => ({
 let width = 0;
 let height = 0;
 let previousFrame = 0;
+let rotorAngle = 0;
+let displayedRotorAngle = -1;
 
 function resizeCanvas() {
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -78,7 +82,7 @@ function drawIcePlatform(x, y, halfWidth, halfHeight) {
   );
 }
 
-function drawCommutator(time) {
+function drawCommutator(time, angle) {
   const unit = Math.min(width, height) * 0.12;
   const pulse = 0.65 + (Math.sin(time * 0.008) + 1) * 0.16;
 
@@ -153,7 +157,7 @@ function drawCommutator(time) {
 
   context.save();
   context.translate(0, -0.015);
-  context.rotate(time * 0.0018);
+  context.rotate(angle);
   for (let blade = 0; blade < 4; blade += 1) {
     context.rotate(Math.PI / 2);
     context.beginPath();
@@ -193,7 +197,7 @@ function drawCommutator(time) {
   context.restore();
 }
 
-function drawFjord(time) {
+function drawFjord(time, angle) {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#102f45");
   sky.addColorStop(0.46, "#397185");
@@ -298,7 +302,7 @@ function drawFjord(time) {
   drawIcePlatform(0.505, 0.62, 0.036, 0.012);
   drawIcePlatform(0.55, 0.72, 0.066, 0.02);
   drawIcePlatform(0.52, 0.84, 0.15, 0.045);
-  drawCommutator(time);
+  drawCommutator(time, angle);
 }
 
 function drawSnow(delta) {
@@ -320,9 +324,17 @@ function drawSnow(delta) {
 }
 
 function frame(timestamp) {
-  const delta = previousFrame ? Math.min((timestamp - previousFrame) / 16.67, 2) : 1;
+  const elapsed = previousFrame ? Math.min((timestamp - previousFrame) / 1000, 0.05) : 0;
+  const delta = elapsed ? elapsed * 60 : 1;
   previousFrame = timestamp;
-  drawFjord(timestamp);
+  rotorAngle = (rotorAngle + elapsed * rotorSpeed) % (Math.PI * 2);
+  const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
+  if (angleDegrees !== displayedRotorAngle) {
+    rotorAngleOutput.textContent = `${String(angleDegrees).padStart(3, "0")}°`;
+    displayedRotorAngle = angleDegrees;
+  }
+
+  drawFjord(timestamp, rotorAngle);
   drawSnow(delta);
   window.requestAnimationFrame(frame);
 }
