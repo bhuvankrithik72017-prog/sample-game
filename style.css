@@ -155,6 +155,11 @@ body {
   color: #ffbf86;
 }
 
+.battery-panel.is-dashing {
+  border-color: rgb(255 191 134 / 64%);
+  box-shadow: 0 0 18px rgb(255 155 95 / 14%);
+}
+
 .battery-cell {
   display: grid;
   gap: 5px;

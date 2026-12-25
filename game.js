@@ -6,12 +6,15 @@ const brushRightStatus = document.querySelector("#brush-right");
 const currentStatus = document.querySelector("#current-status");
 const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeedOutput = document.querySelector("#rotor-speed");
+const batteryPanel = document.querySelector(".battery-panel");
 const batteryModeOutput = document.querySelector("#battery-mode");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
+const maximumDashSpeed = 6;
 const rotorSpeedStep = 0.3;
 const highSpeedThreshold = 2.7;
+const dashSpeedMultiplier = 1.75;
 const initialRotorAngle = 0.2;
 const alignmentSparks = [];
 const batteryCells = [
@@ -52,6 +55,7 @@ let width = 0;
 let height = 0;
 let previousFrame = null;
 let rotorSpeed = initialRotorSpeed;
+let isDashing = false;
 let rotorAngle = initialRotorAngle;
 let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
@@ -166,14 +170,21 @@ function adjustRotorSpeed(direction) {
   ) / 10;
 }
 
+function getEffectiveRotorSpeed() {
+  return isDashing ? Math.min(maximumDashSpeed, rotorSpeed * dashSpeedMultiplier) : rotorSpeed;
+}
+
+function startDash() {
+  if (isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
+  isDashing = true;
+}
+
+function stopDash() {
+  isDashing = false;
+}
+
 function updateBatteryHUD(elapsed) {
-  const draining = rotorSpeed > highSpeedThreshold;
-  const mode = draining ? "draining" : "recharging";
-  if (batteryModeOutput.dataset.mode !== mode) {
-    batteryModeOutput.dataset.mode = mode;
-    batteryModeOutput.textContent = draining ? "DASH DRAIN" : "SLOW RECHARGE";
-    batteryModeOutput.classList.toggle("is-draining", draining);
-  }
+  const draining = isDashing || rotorSpeed > highSpeedThreshold;
 
   for (const cell of batteryCells) {
     const rate = draining ? -cell.drainRate : cell.recoveryRate;
@@ -188,11 +199,22 @@ function updateBatteryHUD(elapsed) {
       cell.displayedCharge = percentage;
     }
   }
+
+  if (isDashing && batteryCells.some((cell) => cell.charge <= 0)) stopDash();
+
+  const mode = isDashing ? "dash" : draining ? "high-load" : "recharging";
+  if (batteryModeOutput.dataset.mode !== mode) {
+    batteryModeOutput.dataset.mode = mode;
+    batteryModeOutput.textContent = isDashing ? "DASH ACTIVE" : draining ? "HIGH LOAD" : "SLOW RECHARGE";
+    batteryModeOutput.classList.toggle("is-draining", draining);
+  }
+  batteryPanel.classList.toggle("is-dashing", isDashing);
 }
 
 function restartLevel() {
   rotorAngle = initialRotorAngle;
   rotorSpeed = initialRotorSpeed;
+  isDashing = false;
   brushPolarities = { left: -1, right: -1 };
   for (const cell of batteryCells) {
     cell.charge = 100;
@@ -676,13 +698,14 @@ function frame(timestamp) {
   const elapsed = firstFrame ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   const delta = firstFrame ? 1 : elapsed * 60;
   previousFrame = timestamp;
-  rotorAngle = (rotorAngle + elapsed * rotorSpeed) % (Math.PI * 2);
+  const effectiveRotorSpeed = getEffectiveRotorSpeed();
+  rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
   const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
   if (angleDegrees !== displayedRotorAngle) {
     rotorAngleOutput.textContent = `${String(angleDegrees).padStart(3, "0")}°`;
     displayedRotorAngle = angleDegrees;
   }
-  const speedDegrees = Math.round((rotorSpeed * 180) / Math.PI);
+  const speedDegrees = Math.round((effectiveRotorSpeed * 180) / Math.PI);
   if (speedDegrees !== displayedRotorSpeed) {
     rotorSpeedOutput.textContent = `${speedDegrees}°/S`;
     displayedRotorSpeed = speedDegrees;
@@ -695,15 +718,18 @@ function frame(timestamp) {
   updateBrushStatus(brushRightStatus, contacts.right, "Right");
   updateCurrentStatus(contacts);
 
-  drawFjord(timestamp, rotorAngle, contacts);
-  drawSnow(delta);
+  drawFjord(timestamp * (isDashing ? 1.4 : 1), rotorAngle, contacts);
+  drawSnow(delta * (isDashing ? 1.7 : 1));
   window.requestAnimationFrame(frame);
 }
 
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 window.addEventListener("keydown", (event) => {
-  if (event.code === "ArrowUp" || event.code === "ArrowRight" || event.code === "KeyD") {
+  if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
+    event.preventDefault();
+    if (!event.repeat) startDash();
+  } else if (event.code === "ArrowUp" || event.code === "ArrowRight" || event.code === "KeyD") {
     event.preventDefault();
     adjustRotorSpeed(1);
   } else if (event.code === "ArrowDown" || event.code === "ArrowLeft" || event.code === "KeyA") {
@@ -723,6 +749,13 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+window.addEventListener("keyup", (event) => {
+  if (event.code === "ShiftLeft" || event.code === "ShiftRight") stopDash();
+});
+window.addEventListener("blur", stopDash);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopDash();
+});
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 window.requestAnimationFrame(frame);

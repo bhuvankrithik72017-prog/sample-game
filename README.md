@@ -16,11 +16,12 @@ Then visit `http://localhost:8000`.
 
 - Click a brush indicator or press **Q/E** to flip the left/right brush; press **Space** to flip both.
 - Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
+- Hold **Shift** to dash: rotor speed temporarily increases by 1.75× (up to 6 rad/s), and fjord motion speeds up. Release Shift or deplete either cell to end the dash.
 - Press **R** to restart with the initial rotor speed and brush alignment.
 
 ## Batteries
 
-The HUD tracks two independent battery cells. Rotor speeds above 2.7 rad/s drain them (Cell A at 10%/s and Cell B at 8%/s); at or below that threshold they recover slowly (2%/s and 2.5%/s). Restarting the level restores both to full.
+The HUD tracks two independent battery cells. Dashing or rotor speeds above 2.7 rad/s drain them (Cell A at 10%/s and Cell B at 8%/s); at or below that threshold they recover slowly (2%/s and 2.5%/s). Restarting the level restores both to full.
 
 ## Alignment feedback
 
