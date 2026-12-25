@@ -195,6 +195,26 @@ h1 span {
   letter-spacing: 0.08em;
 }
 
+.angle-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.speed-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: rgb(213 234 239 / 55%);
+  font-size: 6px;
+}
+
+.speed-readout span:last-child {
+  color: #bdf5e9;
+  font-size: 7px;
+}
+
 .contact-status {
   display: flex;
   gap: 10px;
@@ -274,11 +294,13 @@ h1 span {
 }
 
 .control-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding-top: 2px;
   color: rgb(213 234 239 / 54%);
   font-size: 5px;
   letter-spacing: 0.04em;
-  white-space: nowrap;
 }
 
 .bottom-bar {

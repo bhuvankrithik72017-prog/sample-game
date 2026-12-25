@@ -11,3 +11,9 @@ python3 -m http.server
 ```
 
 Then visit `http://localhost:8000`.
+
+## Controls
+
+- Click a brush indicator or press **Q/E** to flip the left/right brush; press **Space** to flip both.
+- Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
+- Press **R** to restart with the initial rotor speed and brush alignment.

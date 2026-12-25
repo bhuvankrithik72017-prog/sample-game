@@ -5,7 +5,12 @@ const brushLeftStatus = document.querySelector("#brush-left");
 const brushRightStatus = document.querySelector("#brush-right");
 const currentStatus = document.querySelector("#current-status");
 const currentFlowOutput = document.querySelector("#current-flow");
-const rotorSpeed = 1.8;
+const rotorSpeedOutput = document.querySelector("#rotor-speed");
+const initialRotorSpeed = 1.8;
+const minimumRotorSpeed = 0.6;
+const maximumRotorSpeed = 3.6;
+const rotorSpeedStep = 0.3;
+const initialRotorAngle = 0.2;
 const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
@@ -22,9 +27,11 @@ const snowflakes = Array.from({ length: 75 }, () => ({
 
 let width = 0;
 let height = 0;
-let previousFrame = 0;
-let rotorAngle = 0.2;
+let previousFrame = null;
+let rotorSpeed = initialRotorSpeed;
+let rotorAngle = initialRotorAngle;
 let displayedRotorAngle = -1;
+let displayedRotorSpeed = -1;
 let brushPolarities = { left: -1, right: -1 };
 
 function detectBrushContact(angle, brushAngle, polarity) {
@@ -81,6 +88,21 @@ function flipBrush(side) {
 function flipBothBrushes() {
   flipBrush("left");
   flipBrush("right");
+}
+
+function adjustRotorSpeed(direction) {
+  rotorSpeed = Math.round(
+    Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
+  ) / 10;
+}
+
+function restartLevel() {
+  rotorAngle = initialRotorAngle;
+  rotorSpeed = initialRotorSpeed;
+  brushPolarities = { left: -1, right: -1 };
+  previousFrame = null;
+  displayedRotorAngle = -1;
+  displayedRotorSpeed = -1;
 }
 
 function resizeCanvas() {
@@ -445,14 +467,20 @@ function drawSnow(delta) {
 }
 
 function frame(timestamp) {
-  const elapsed = previousFrame ? Math.min((timestamp - previousFrame) / 1000, 0.05) : 0;
-  const delta = elapsed ? elapsed * 60 : 1;
+  const firstFrame = previousFrame === null;
+  const elapsed = firstFrame ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
+  const delta = firstFrame ? 1 : elapsed * 60;
   previousFrame = timestamp;
   rotorAngle = (rotorAngle + elapsed * rotorSpeed) % (Math.PI * 2);
   const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
   if (angleDegrees !== displayedRotorAngle) {
     rotorAngleOutput.textContent = `${String(angleDegrees).padStart(3, "0")}°`;
     displayedRotorAngle = angleDegrees;
+  }
+  const speedDegrees = Math.round((rotorSpeed * 180) / Math.PI);
+  if (speedDegrees !== displayedRotorSpeed) {
+    rotorSpeedOutput.textContent = `${speedDegrees}°/S`;
+    displayedRotorSpeed = speedDegrees;
   }
 
   const contacts = {
@@ -471,14 +499,23 @@ function frame(timestamp) {
 brushLeftStatus.addEventListener("click", () => flipBrush("left"));
 brushRightStatus.addEventListener("click", () => flipBrush("right"));
 window.addEventListener("keydown", (event) => {
-  if (event.repeat) return;
-  if (event.code === "KeyQ") {
+  if (event.code === "ArrowUp" || event.code === "ArrowRight" || event.code === "KeyD") {
+    event.preventDefault();
+    adjustRotorSpeed(1);
+  } else if (event.code === "ArrowDown" || event.code === "ArrowLeft" || event.code === "KeyA") {
+    event.preventDefault();
+    adjustRotorSpeed(-1);
+  } else if (event.repeat) {
+    return;
+  } else if (event.code === "KeyQ") {
     flipBrush("left");
   } else if (event.code === "KeyE") {
     flipBrush("right");
   } else if (event.code === "Space") {
     event.preventDefault();
     flipBothBrushes();
+  } else if (event.code === "KeyR") {
+    restartLevel();
   }
 });
 

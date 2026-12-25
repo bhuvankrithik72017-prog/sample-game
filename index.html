@@ -30,7 +30,10 @@
 
       <div class="rotor-readout" aria-label="Rotor position">
         <span>ROTOR POSITION</span>
-        <span class="rotor-angle" id="rotor-angle">011°</span>
+        <div class="angle-row">
+          <span class="rotor-angle" id="rotor-angle">011°</span>
+          <span class="speed-readout"><span>SPD</span><span id="rotor-speed">103°/S</span></span>
+        </div>
         <div class="contact-status" aria-label="Brush contacts">
           <button class="contact-indicator is-contacting is-aligned" id="brush-left" type="button" aria-label="Flip left brush polarity. Current polarity negative." aria-pressed="false">
             <span class="contact-dot" aria-hidden="true"></span><span>L</span><span class="brush-polarity">−</span>
@@ -43,7 +46,10 @@
           <span class="current-status-dot" aria-hidden="true"></span>
           <span id="current-flow">CURRENT FLOW</span>
         </div>
-        <span class="control-hint">CLICK L/R · Q/E FLIP · SPACE BOTH</span>
+        <span class="control-hint">
+          <span>CLICK L/R · Q/E · SPACE BOTH</span>
+          <span>A/D · ARROWS SPEED · R RESET</span>
+        </span>
       </div>
 
       <footer class="bottom-bar">
