@@ -52,7 +52,11 @@ const dashSpeedMultiplier = 1.75;
 const initialRotorAngle = 0.2;
 const targetProgressSeconds = 45;
 const interruptionGraceSeconds = 3;
-const secondaryRotorSpeedMultiplier = 1.2;
+const levelTwoRotorSpeedMultiplier = 1.35;
+const secondaryRotorSpeedMultiplier = 1.6;
+const levelTwoSegmentGap = 0.3;
+const levelTwoBatteryDrainMultiplier = 1.4;
+const levelTwoBatteryRecoveryMultiplier = 0.6;
 const alignmentSparks = [];
 const batteryCells = [
   {
@@ -140,11 +144,11 @@ let levelProgress = 0;
 let interruptionDuration = 0;
 let displayedLevelProgress = -1;
 
-function detectBrushContact(angle, brushAngle, polarity) {
+function detectBrushContact(angle, brushAngle, polarity, gap = segmentGap) {
   const relativeAngle = ((brushAngle - angle) % fullRotation + fullRotation) % fullRotation;
   const segment = Math.floor(relativeAngle / segmentAngle);
   const positionInSegment = relativeAngle % segmentAngle;
-  const active = positionInSegment >= segmentGap / 2 && positionInSegment <= segmentAngle - segmentGap / 2;
+  const active = positionInSegment >= gap / 2 && positionInSegment <= segmentAngle - gap / 2;
   const segmentPolarity = segment % 2 === 0 ? 1 : -1;
   return {
     active,
@@ -344,9 +348,10 @@ function flipBothBrushes(lane = 1) {
 function getBrushContacts(lane = 1) {
   const angle = lane === 2 ? secondaryRotorAngle : rotorAngle;
   const polarities = lane === 2 ? secondaryBrushPolarities : brushPolarities;
+  const contactGap = currentLevel === 2 ? levelTwoSegmentGap : segmentGap;
   return {
-    left: detectBrushContact(angle, Math.PI, polarities.left),
-    right: detectBrushContact(angle, 0, polarities.right),
+    left: detectBrushContact(angle, Math.PI, polarities.left, contactGap),
+    right: detectBrushContact(angle, 0, polarities.right, contactGap),
   };
 }
 
@@ -414,10 +419,14 @@ function adjustRotorSpeed(direction) {
   }
 }
 
+function getBaseRotorSpeed(lane = 1) {
+  if (currentLevel !== 2) return rotorSpeed;
+  const multiplier = lane === 2 ? secondaryRotorSpeedMultiplier : levelTwoRotorSpeedMultiplier;
+  return Math.min(maximumRotorSpeed, rotorSpeed * multiplier);
+}
+
 function getEffectiveRotorSpeed(lane = 1) {
-  const baseSpeed = lane === 2
-    ? Math.min(maximumRotorSpeed, rotorSpeed * secondaryRotorSpeedMultiplier)
-    : rotorSpeed;
+  const baseSpeed = getBaseRotorSpeed(lane);
   const speed = isDashing ? Math.min(maximumDashSpeed, baseSpeed * dashSpeedMultiplier) : baseSpeed;
   return speed * (collisionSlowdownRemaining > 0 ? 0.55 : 1);
 }
@@ -432,11 +441,14 @@ function stopDash() {
 }
 
 function updateBatteryHUD(elapsed) {
-  const secondarySpeed = Math.min(maximumRotorSpeed, rotorSpeed * secondaryRotorSpeedMultiplier);
-  const draining = isDashing || rotorSpeed > highSpeedThreshold || (currentLevel === 2 && secondarySpeed > highSpeedThreshold);
+  const draining = isDashing || getBaseRotorSpeed() > highSpeedThreshold || getBaseRotorSpeed(2) > highSpeedThreshold;
+  const drainMultiplier = currentLevel === 2 ? levelTwoBatteryDrainMultiplier : 1;
+  const recoveryMultiplier = currentLevel === 2 ? levelTwoBatteryRecoveryMultiplier : 1;
 
   for (const cell of batteryCells) {
-    const rate = draining ? -cell.drainRate : cell.recoveryRate;
+    const rate = draining
+      ? -cell.drainRate * drainMultiplier
+      : cell.recoveryRate * recoveryMultiplier;
     cell.charge = Math.max(0, Math.min(100, cell.charge + rate * elapsed));
     cell.fill.style.width = `${cell.charge}%`;
     cell.meter.classList.toggle("is-low", cell.charge <= 20);
@@ -538,8 +550,10 @@ function updateIcebergs(elapsed) {
   if (tutorialActive) return;
 
   const difficulty = Math.min(levelElapsed / 90, 1);
-  const spawnInterval = 3 - difficulty * 1.5;
-  const maximumIcebergs = 6 + Math.floor(difficulty * 3);
+  const spawnInterval = currentLevel === 2 ? 2.1 - difficulty * 1.25 : 3 - difficulty * 1.5;
+  const maximumIcebergs = currentLevel === 2
+    ? 10 + Math.floor(difficulty * 5)
+    : 6 + Math.floor(difficulty * 3);
   icebergSpawnTimer += elapsed;
   if (icebergSpawnTimer >= spawnInterval && icebergs.length < maximumIcebergs) {
     icebergSpawnTimer -= spawnInterval;
@@ -842,6 +856,7 @@ function drawCollisionEffects() {
 function drawCommutator(time, angle, contacts, centerX = 0.52, centerY = 0.785, size = 0.12, lane = 1) {
   const unit = Math.min(width, height) * size;
   const pulse = 0.65 + (Math.sin(time * 0.008) + 1) * 0.16;
+  const visualSegmentGap = currentLevel === 2 ? levelTwoSegmentGap : segmentGap;
 
   context.save();
   context.translate(width * centerX, height * centerY);
@@ -953,8 +968,8 @@ function drawCommutator(time, angle, contacts, centerX = 0.52, centerY = 0.785, 
   context.translate(0, -0.015);
   context.rotate(angle);
   for (let segment = 0; segment < segmentCount; segment += 1) {
-    const start = segment * segmentAngle + segmentGap / 2;
-    const end = (segment + 1) * segmentAngle - segmentGap / 2;
+    const start = segment * segmentAngle + visualSegmentGap / 2;
+    const end = (segment + 1) * segmentAngle - visualSegmentGap / 2;
     context.beginPath();
     context.arc(0, 0, 0.278, start, end);
     context.arc(0, 0, 0.218, end, start, true);
