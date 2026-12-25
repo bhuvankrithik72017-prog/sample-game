@@ -42,7 +42,7 @@ const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
 const segmentAngle = fullRotation / segmentCount;
 const initialIcebergs = [
-  { x: 0.48, y: 0.53, drift: 0.003, speed: 0.04, size: 0.034 },
+  { x: 0.42, y: 0.53, drift: 0.03, speed: 0.04, size: 0.034, calvingRemaining: 0.6 },
 ];
 const playerBoat = { x: 0.5, targetX: 0.5, y: 0.67, radius: 0.024 };
 const impactParticles = [];
@@ -68,6 +68,7 @@ let lastSparkAt = -Infinity;
 let audioContext = null;
 let icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
 let icebergSpawnTimer = 0;
+let levelElapsed = 0;
 let collisionCooldown = 0;
 let collisionSlowdownRemaining = 0;
 let collisionFlashRemaining = 0;
@@ -232,12 +233,14 @@ function updateBatteryHUD(elapsed) {
 }
 
 function updateIcebergs(elapsed) {
+  levelElapsed += elapsed;
   playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
 
   for (let index = icebergs.length - 1; index >= 0; index -= 1) {
     const iceberg = icebergs[index];
     iceberg.x += iceberg.drift * elapsed;
     iceberg.y += iceberg.speed * elapsed;
+    iceberg.calvingRemaining = Math.max(0, iceberg.calvingRemaining - elapsed);
     if (iceberg.x < 0.42 || iceberg.x > 0.58) {
       iceberg.x = Math.max(0.42, Math.min(0.58, iceberg.x));
       iceberg.drift *= -1;
@@ -245,16 +248,34 @@ function updateIcebergs(elapsed) {
     if (iceberg.y > 1.05) icebergs.splice(index, 1);
   }
 
+  const difficulty = Math.min(levelElapsed / 90, 1);
+  const spawnInterval = 3 - difficulty * 1.5;
+  const maximumIcebergs = 6 + Math.floor(difficulty * 3);
   icebergSpawnTimer += elapsed;
-  if (icebergSpawnTimer >= 3 && icebergs.length < 6) {
-    icebergSpawnTimer -= 3;
-    icebergs.push({
-      x: 0.46 + Math.random() * 0.08,
+  if (icebergSpawnTimer >= spawnInterval && icebergs.length < maximumIcebergs) {
+    icebergSpawnTimer -= spawnInterval;
+    const direction = Math.random() < 0.5 ? 1 : -1;
+    const iceberg = {
+      x: direction > 0 ? 0.42 : 0.58,
       y: 0.53,
-      drift: (Math.random() - 0.5) * 0.012,
-      speed: 0.035 + Math.random() * 0.02,
-      size: 0.026 + Math.random() * 0.018,
-    });
+      drift: direction * (0.018 + difficulty * 0.008 + Math.random() * 0.006),
+      speed: 0.04 + difficulty * 0.025 + Math.random() * 0.018,
+      size: 0.026 + difficulty * 0.012 + Math.random() * 0.018,
+      calvingRemaining: 0.6,
+    };
+    icebergs.push(iceberg);
+    for (let particle = 0; particle < 7; particle += 1) {
+      const angle = (Math.PI * 2 * particle) / 7 + Math.random() * 0.3;
+      const speed = 25 + Math.random() * 65;
+      impactParticles.push({
+        x: iceberg.x * width,
+        y: iceberg.y * height,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        remaining: 0.25 + Math.random() * 0.2,
+        lifetime: 0.45,
+      });
+    }
   }
 }
 
@@ -310,6 +331,7 @@ function restartLevel() {
   playerBoat.targetX = 0.5;
   icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
   icebergSpawnTimer = 0;
+  levelElapsed = 0;
   collisionCooldown = 0;
   collisionSlowdownRemaining = 0;
   collisionFlashRemaining = 0;
@@ -399,6 +421,22 @@ function drawIcebergs() {
       (iceberg.size * unit * 1.35) / width,
       (iceberg.size * unit * 0.9) / height,
     );
+    if (iceberg.calvingRemaining > 0) {
+      const progress = 1 - iceberg.calvingRemaining / 0.6;
+      context.save();
+      context.strokeStyle = `rgba(239, 250, 247, ${1 - progress})`;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.arc(
+        iceberg.x * width,
+        iceberg.y * height,
+        iceberg.size * unit * (1.2 + progress),
+        0,
+        Math.PI * 2,
+      );
+      context.stroke();
+      context.restore();
+    }
   }
 }
 

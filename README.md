@@ -26,7 +26,7 @@ The HUD tracks two independent battery cells. Dashing or rotor speeds above 2.7 
 
 ## Icebergs
 
-Floating icebergs drift down the channel and collide with the mouse-steered boat. An impact removes 18% from Cell A and 15% from Cell B, slows the rotor by 45% for 1.4 seconds, and triggers a brief impact animation.
+Icebergs periodically calve from either glacier edge, with a brief fracture effect, then drift into the channel. Difficulty ramps over 90 seconds: spawn intervals shorten from 3 seconds to 1.5 seconds, and icebergs grow and move faster. Restarting the level resets the ramp. Icebergs collide with the mouse-steered boat; an impact removes 18% from Cell A and 15% from Cell B, slows the rotor by 45% for 1.4 seconds, and triggers an impact animation.
 
 ## Alignment feedback
 
