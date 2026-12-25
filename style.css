@@ -252,14 +252,24 @@ h1 span {
   color: #bdf5e9;
 }
 
+.contact-indicator.is-aligned .contact-dot {
+  background: #85ead9;
+  box-shadow: 0 0 9px rgb(105 242 189 / 85%);
+  animation: contact-pulse 1.2s ease-in-out infinite alternate;
+}
+
 .contact-indicator.is-contacting .contact-dot {
   background: #85ead9;
   box-shadow: 0 0 7px rgb(133 234 217 / 75%);
 }
 
+.contact-indicator.is-misaligned {
+  color: #ff9295;
+}
+
 .contact-indicator.is-misaligned .contact-dot {
-  background: #ee9b70;
-  box-shadow: 0 0 7px rgb(238 155 112 / 65%);
+  background: #ff535b;
+  box-shadow: 0 0 8px rgb(255 72 88 / 85%);
 }
 
 .brush-polarity {
@@ -281,6 +291,10 @@ h1 span {
   color: #bdf5e9;
 }
 
+.current-status.is-misaligned {
+  color: #ff9295;
+}
+
 .current-status-dot {
   width: 5px;
   height: 5px;
@@ -291,6 +305,21 @@ h1 span {
 .current-status.is-flowing .current-status-dot {
   background: #85ead9;
   box-shadow: 0 0 7px rgb(133 234 217 / 75%);
+}
+
+.current-status.is-misaligned .current-status-dot {
+  background: #ff535b;
+  box-shadow: 0 0 7px rgb(255 72 88 / 85%);
+}
+
+@keyframes contact-pulse {
+  from {
+    box-shadow: 0 0 5px rgb(105 242 189 / 55%);
+  }
+
+  to {
+    box-shadow: 0 0 11px rgb(105 242 189 / 95%);
+  }
 }
 
 .control-hint {
@@ -409,5 +438,9 @@ h1 span {
   *::before,
   *::after {
     scroll-behavior: auto !important;
+  }
+
+  .contact-indicator.is-aligned .contact-dot {
+    animation: none;
   }
 }

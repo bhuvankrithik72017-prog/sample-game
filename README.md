@@ -17,3 +17,7 @@ Then visit `http://localhost:8000`.
 - Click a brush indicator or press **Q/E** to flip the left/right brush; press **Space** to flip both.
 - Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
 - Press **R** to restart with the initial rotor speed and brush alignment.
+
+## Alignment feedback
+
+Correct alignment glows green and drives animated current indicators. Misaligned contacts produce red sparks. Flipping a brush plays a rising tone for success or a descending tone for an incorrect alignment; audio starts after the first user interaction.

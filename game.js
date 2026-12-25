@@ -11,6 +11,7 @@ const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
 const rotorSpeedStep = 0.3;
 const initialRotorAngle = 0.2;
+const alignmentSparks = [];
 const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
@@ -32,6 +33,8 @@ let rotorSpeed = initialRotorSpeed;
 let rotorAngle = initialRotorAngle;
 let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
+let lastSparkAt = -Infinity;
+let audioContext = null;
 let brushPolarities = { left: -1, right: -1 };
 
 function detectBrushContact(angle, brushAngle, polarity) {
@@ -74,6 +77,7 @@ function updateCurrentStatus(contacts) {
 
   currentStatus.dataset.state = state;
   currentStatus.classList.toggle("is-flowing", flowing);
+  currentStatus.classList.toggle("is-misaligned", touching && !flowing);
   currentFlowOutput.textContent = flowing ? "CURRENT FLOW" : touching ? "MISALIGNED" : "NO CONTACT";
   currentStatus.setAttribute(
     "aria-label",
@@ -90,6 +94,50 @@ function flipBothBrushes() {
   flipBrush("right");
 }
 
+function getBrushContacts() {
+  return {
+    left: detectBrushContact(rotorAngle, Math.PI, brushPolarities.left),
+    right: detectBrushContact(rotorAngle, 0, brushPolarities.right),
+  };
+}
+
+function playAlignmentSound(aligned) {
+  if (!audioContext) audioContext = new window.AudioContext();
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch((error) => console.error("Unable to resume alignment audio.", error));
+  }
+
+  const start = audioContext.currentTime;
+  const duration = aligned ? 0.2 : 0.16;
+  const oscillator = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  oscillator.type = aligned ? "sine" : "triangle";
+  oscillator.frequency.setValueAtTime(aligned ? 560 : 230, start);
+  oscillator.frequency.exponentialRampToValueAtTime(aligned ? 880 : 120, start + duration);
+  volume.gain.setValueAtTime(0.0001, start);
+  volume.gain.exponentialRampToValueAtTime(0.055, start + 0.015);
+  volume.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(volume);
+  volume.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration);
+}
+
+function playAlignmentFeedback() {
+  const contacts = getBrushContacts();
+  playAlignmentSound(contacts.left.aligned && contacts.right.aligned);
+}
+
+function flipBrushWithFeedback(side) {
+  flipBrush(side);
+  playAlignmentFeedback();
+}
+
+function flipBothBrushesWithFeedback() {
+  flipBothBrushes();
+  playAlignmentFeedback();
+}
+
 function adjustRotorSpeed(direction) {
   rotorSpeed = Math.round(
     Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
@@ -100,6 +148,8 @@ function restartLevel() {
   rotorAngle = initialRotorAngle;
   rotorSpeed = initialRotorSpeed;
   brushPolarities = { left: -1, right: -1 };
+  alignmentSparks.length = 0;
+  lastSparkAt = -Infinity;
   previousFrame = null;
   displayedRotorAngle = -1;
   displayedRotorSpeed = -1;
@@ -216,12 +266,22 @@ function drawCommutator(time, angle, contacts) {
 
   for (const side of [-1, 1]) {
     const contact = side < 0 ? contacts.left : contacts.right;
-    const terminalColor = side < 0 ? "116, 232, 224" : "255, 190, 111";
-    const terminalGlow = contact.aligned ? pulse : contact.active ? 0.42 : 0.2;
+    const misaligned = contact.active && !contact.aligned;
+    const terminalColor = contact.aligned
+      ? "116, 242, 190"
+      : misaligned
+        ? "255, 73, 86"
+        : side < 0
+          ? "116, 232, 224"
+          : "255, 190, 111";
+    const terminalGlow = contact.aligned ? pulse : misaligned ? 0.72 : 0.2;
 
+    context.save();
+    context.shadowColor = contact.aligned ? "#65f2bd" : misaligned ? "#ff4858" : "transparent";
+    context.shadowBlur = contact.aligned ? 0.16 + pulse * 0.08 : misaligned ? 0.12 : 0;
     context.fillStyle = "#344b52";
     context.fillRect(side * 0.43 - 0.07, -0.15, 0.14, 0.25);
-    context.fillStyle = contact.aligned ? "#bdf5e9" : contact.active ? "#ee9b70" : "#d99b5f";
+    context.fillStyle = contact.aligned ? "#bdf5e9" : misaligned ? "#ff7379" : "#d99b5f";
     context.fillRect(side * 0.31 - 0.05, -0.075, 0.1, 0.12);
 
     context.beginPath();
@@ -237,7 +297,10 @@ function drawCommutator(time, angle, contacts) {
     context.beginPath();
     context.arc(side * 0.59, 0.13, 0.105 + pulse * 0.035, 0, Math.PI * 2);
     context.stroke();
+    context.restore();
   }
+
+  drawAlignmentSparks();
 
   context.beginPath();
   context.arc(0, -0.015, 0.3, 0, Math.PI * 2);
@@ -337,6 +400,98 @@ function drawCurrentEffects(time) {
   context.lineWidth = 0.027;
   context.shadowBlur = 0.07;
   context.stroke();
+
+  const path = [
+    [-0.59, 0.13],
+    [-0.45, 0.12],
+    [-0.36, -0.01],
+    [-0.31, -0.015],
+    [-0.18, -0.015],
+    [-0.166, -0.084],
+    [-0.127, -0.142],
+    [0, -0.195],
+    [0.127, -0.142],
+    [0.166, -0.084],
+    [0.18, -0.015],
+    [0.31, -0.015],
+    [0.36, -0.01],
+    [0.45, 0.12],
+    [0.59, 0.13],
+  ];
+  context.fillStyle = "#e5fff9";
+  context.shadowColor = "#7affeb";
+  context.shadowBlur = 0.11;
+  for (let indicator = 0; indicator < 4; indicator += 1) {
+    const position = ((time * 0.00045 + indicator / 4) % 1) * (path.length - 1);
+    const segment = Math.floor(position);
+    const progress = position - segment;
+    const from = path[segment];
+    const to = path[Math.min(segment + 1, path.length - 1)];
+    context.beginPath();
+    context.arc(
+      from[0] + (to[0] - from[0]) * progress,
+      from[1] + (to[1] - from[1]) * progress,
+      0.025,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  context.restore();
+}
+
+function updateAlignmentSparks(time, elapsed, contacts) {
+  const misalignedSides = [];
+  if (contacts.left.active && !contacts.left.aligned) misalignedSides.push(-1);
+  if (contacts.right.active && !contacts.right.aligned) misalignedSides.push(1);
+
+  if (misalignedSides.length > 0 && time - lastSparkAt >= 65) {
+    for (const side of misalignedSides) {
+      for (let index = 0; index < 3; index += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.2 + Math.random() * 1.2;
+        const lifetime = 0.22 + Math.random() * 0.18;
+        alignmentSparks.push({
+          x: side * 0.59,
+          y: 0.13,
+          velocityX: Math.cos(angle) * speed,
+          velocityY: Math.sin(angle) * speed,
+          lifetime,
+          remaining: lifetime,
+        });
+      }
+    }
+    lastSparkAt = time;
+  }
+
+  for (let index = alignmentSparks.length - 1; index >= 0; index -= 1) {
+    const spark = alignmentSparks[index];
+    spark.remaining -= elapsed;
+    spark.x += spark.velocityX * elapsed;
+    spark.y += spark.velocityY * elapsed;
+    spark.velocityY += 2.4 * elapsed;
+    if (spark.remaining <= 0) alignmentSparks.splice(index, 1);
+  }
+}
+
+function drawAlignmentSparks() {
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.shadowColor = "#ff4658";
+  context.shadowBlur = 0.17;
+  for (const spark of alignmentSparks) {
+    const opacity = Math.max(0, spark.remaining / spark.lifetime);
+    context.strokeStyle = `rgba(255, 83, 91, ${opacity})`;
+    context.lineWidth = 0.024;
+    context.beginPath();
+    context.moveTo(spark.x, spark.y);
+    context.lineTo(spark.x - spark.velocityX * 0.045, spark.y - spark.velocityY * 0.045);
+    context.stroke();
+    context.beginPath();
+    context.arc(spark.x, spark.y, 0.018, 0, Math.PI * 2);
+    context.fillStyle = `rgba(255, 218, 180, ${opacity})`;
+    context.fill();
+  }
   context.restore();
 }
 
@@ -483,10 +638,8 @@ function frame(timestamp) {
     displayedRotorSpeed = speedDegrees;
   }
 
-  const contacts = {
-    left: detectBrushContact(rotorAngle, Math.PI, brushPolarities.left),
-    right: detectBrushContact(rotorAngle, 0, brushPolarities.right),
-  };
+  const contacts = getBrushContacts();
+  updateAlignmentSparks(timestamp, elapsed, contacts);
   updateBrushStatus(brushLeftStatus, contacts.left, "Left");
   updateBrushStatus(brushRightStatus, contacts.right, "Right");
   updateCurrentStatus(contacts);
@@ -496,8 +649,8 @@ function frame(timestamp) {
   window.requestAnimationFrame(frame);
 }
 
-brushLeftStatus.addEventListener("click", () => flipBrush("left"));
-brushRightStatus.addEventListener("click", () => flipBrush("right"));
+brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
+brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 window.addEventListener("keydown", (event) => {
   if (event.code === "ArrowUp" || event.code === "ArrowRight" || event.code === "KeyD") {
     event.preventDefault();
@@ -508,12 +661,12 @@ window.addEventListener("keydown", (event) => {
   } else if (event.repeat) {
     return;
   } else if (event.code === "KeyQ") {
-    flipBrush("left");
+    flipBrushWithFeedback("left");
   } else if (event.code === "KeyE") {
-    flipBrush("right");
+    flipBrushWithFeedback("right");
   } else if (event.code === "Space") {
     event.preventDefault();
-    flipBothBrushes();
+    flipBothBrushesWithFeedback();
   } else if (event.code === "KeyR") {
     restartLevel();
   }
