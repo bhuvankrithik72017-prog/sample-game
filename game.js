@@ -8,8 +8,22 @@ const currentFlowOutput = document.querySelector("#current-flow");
 const rotorSpeedOutput = document.querySelector("#rotor-speed");
 const batteryPanel = document.querySelector(".battery-panel");
 const batteryModeOutput = document.querySelector("#battery-mode");
+const menuButton = document.querySelector("#menu-button");
 const pauseButton = document.querySelector("#pause-button");
 const restartButton = document.querySelector("#restart-button");
+const mainMenuPanel = document.querySelector("#main-menu-panel");
+const menuStartButton = document.querySelector("#menu-start");
+const menuLevelsButton = document.querySelector("#menu-levels");
+const menuInstructionsButton = document.querySelector("#menu-instructions");
+const audioToggleButton = document.querySelector("#audio-toggle");
+const levelSelectPanel = document.querySelector("#level-select-panel");
+const selectLevelOneButton = document.querySelector("#select-level-one");
+const selectLevelTwoButton = document.querySelector("#select-level-two");
+const levelTwoLockNote = document.querySelector("#level-two-lock");
+const levelSelectBackButton = document.querySelector("#level-select-back");
+const instructionsPanel = document.querySelector("#instructions-panel");
+const instructionsStartButton = document.querySelector("#instructions-start");
+const instructionsBackButton = document.querySelector("#instructions-back");
 const gameShell = document.querySelector(".game-shell");
 const tutorialPanel = document.querySelector("#tutorial-panel");
 const tutorialHeading = document.querySelector("#tutorial-title");
@@ -45,9 +59,11 @@ const outcomeHeading = document.querySelector("#outcome-heading");
 const outcomeDescription = document.querySelector("#outcome-description");
 const outcomeRestart = document.querySelector("#outcome-restart");
 const outcomeContinue = document.querySelector("#outcome-continue");
+const outcomeMenuButton = document.querySelector("#outcome-menu");
 const pausePanel = document.querySelector("#pause-panel");
 const resumeButton = document.querySelector("#resume-button");
 const pauseRestartButton = document.querySelector("#pause-restart-button");
+const pauseMenuButton = document.querySelector("#pause-menu-button");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
@@ -105,6 +121,7 @@ const currentFlowPath = [
   [0.45, 0.12],
   [0.59, 0.13],
 ];
+const ambientMelody = [392, 440, 493.88, 587.33, 659.25, 587.33, 493.88, 392];
 const splitChannelPolygons = [
   [[0.45, 0.55], [0.495, 0.55], [0.48, 0.73], [0.45, 1], [0.27, 1], [0.39, 0.73]],
   [[0.505, 0.55], [0.55, 0.55], [0.61, 0.73], [0.73, 1], [0.55, 1], [0.52, 0.73]],
@@ -152,6 +169,10 @@ let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
 let lastSparkAt = -Infinity;
 let audioContext = null;
+let musicGain = null;
+let musicNoteTimer = null;
+let musicNoteIndex = 0;
+let isAudioEnabled = true;
 let icebergs = [];
 let icebergSpawnTimer = 0;
 let levelElapsed = 0;
@@ -167,6 +188,9 @@ let tutorialSpeedAdjusted = false;
 let brushPolarities = { left: -1, right: -1 };
 let secondaryBrushPolarities = { left: 1, right: 1 };
 let currentLevel = 1;
+let levelTwoUnlocked = false;
+let gameHasStarted = false;
+let isMenuOpen = true;
 let isPaused = false;
 let levelStarted = false;
 let levelOutcome = null;
@@ -238,7 +262,7 @@ function updateLevelTimer(elapsed) {
 }
 
 function updateLevelProgress(elapsed, contacts, laneTwoContacts = null) {
-  if (!levelStarted || levelOutcome || isPaused) return;
+  if (!levelStarted || levelOutcome || isPaused || isMenuOpen) return;
   updateLevelTimer(elapsed);
 
   const laneOneFlowing = contacts.left.aligned && contacts.right.aligned;
@@ -280,6 +304,10 @@ function updateLevelProgress(elapsed, contacts, laneTwoContacts = null) {
 function finishLevel(outcome, reason = "") {
   if (levelOutcome) return;
   levelOutcome = outcome;
+  if (outcome === "victory" && currentLevel === 1) {
+    levelTwoUnlocked = true;
+    updateLevelSelection();
+  }
   isPaused = false;
   pausePanel.hidden = true;
   pauseButton.disabled = true;
@@ -406,16 +434,96 @@ function getBrushContacts(lane = 1) {
   };
 }
 
-function playAlignmentSound(aligned) {
+function getAudioContext() {
   if (!audioContext) audioContext = new window.AudioContext();
   if (audioContext.state === "suspended") {
-    audioContext.resume().catch((error) => console.error("Unable to resume alignment audio.", error));
+    audioContext.resume().catch((error) => console.error("Unable to resume game audio.", error));
+  }
+  return audioContext;
+}
+
+function scheduleAmbientNote() {
+  if (!isAudioEnabled || !musicGain) {
+    musicNoteTimer = null;
+    return;
   }
 
-  const start = audioContext.currentTime;
-  const duration = aligned ? 0.2 : 0.16;
+  const start = audioContext.currentTime + 0.04;
   const oscillator = audioContext.createOscillator();
-  const volume = audioContext.createGain();
+  const envelope = audioContext.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(ambientMelody[musicNoteIndex], start);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.linearRampToValueAtTime(0.2, start + 0.08);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+  oscillator.connect(envelope);
+  envelope.connect(musicGain);
+  oscillator.start(start);
+  oscillator.stop(start + 1.2);
+  musicNoteIndex = (musicNoteIndex + 1) % ambientMelody.length;
+  musicNoteTimer = window.setTimeout(scheduleAmbientNote, 1400);
+}
+
+function startBackgroundMusic() {
+  if (!isAudioEnabled) return;
+  const audio = getAudioContext();
+
+  if (!musicGain) {
+    musicGain = audio.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(audio.destination);
+    for (const [frequency, volume, type] of [
+      [110, 0.16, "sine"],
+      [164.81, 0.1, "triangle"],
+      [220, 0.07, "sine"],
+    ]) {
+      const oscillator = audio.createOscillator();
+      const voiceGain = audio.createGain();
+      oscillator.type = type;
+      oscillator.frequency.value = frequency;
+      voiceGain.gain.value = volume;
+      oscillator.connect(voiceGain);
+      voiceGain.connect(musicGain);
+      oscillator.start();
+    }
+  }
+
+  musicGain.gain.cancelScheduledValues(audio.currentTime);
+  musicGain.gain.setTargetAtTime(0.035, audio.currentTime, 0.6);
+  if (musicNoteTimer === null) scheduleAmbientNote();
+}
+
+function updateAudioToggle() {
+  audioToggleButton.textContent = `AUDIO: ${isAudioEnabled ? "ON" : "OFF"}`;
+  audioToggleButton.setAttribute("aria-pressed", String(isAudioEnabled));
+}
+
+function toggleAudio() {
+  isAudioEnabled = !isAudioEnabled;
+  updateAudioToggle();
+  if (isAudioEnabled) {
+    startBackgroundMusic();
+    return;
+  }
+
+  if (musicNoteTimer !== null) {
+    window.clearTimeout(musicNoteTimer);
+    musicNoteTimer = null;
+  }
+  if (musicGain) {
+    musicGain.gain.cancelScheduledValues(audioContext.currentTime);
+    musicGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.2);
+  }
+}
+
+function playAlignmentSound(aligned) {
+  if (!isAudioEnabled) return;
+  const audio = getAudioContext();
+
+  const start = audio.currentTime;
+  const duration = aligned ? 0.2 : 0.16;
+  const oscillator = audio.createOscillator();
+  const volume = audio.createGain();
   oscillator.type = aligned ? "sine" : "triangle";
   oscillator.frequency.setValueAtTime(aligned ? 560 : 230, start);
   oscillator.frequency.exponentialRampToValueAtTime(aligned ? 880 : 120, start + duration);
@@ -423,7 +531,7 @@ function playAlignmentSound(aligned) {
   volume.gain.exponentialRampToValueAtTime(0.055, start + 0.015);
   volume.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   oscillator.connect(volume);
-  volume.connect(audioContext.destination);
+  volume.connect(audio.destination);
   oscillator.start(start);
   oscillator.stop(start + duration);
 }
@@ -436,13 +544,13 @@ function playAlignmentFeedback(flippedBoth = false, lane = 1) {
 }
 
 function flipBrushWithFeedback(side, lane = 1) {
-  if (levelOutcome || isPaused) return;
+  if (levelOutcome || isPaused || isMenuOpen) return;
   flipBrush(side, lane);
   playAlignmentFeedback(false, lane);
 }
 
 function flipBothBrushesWithFeedback() {
-  if (levelOutcome || isPaused) return;
+  if (levelOutcome || isPaused || isMenuOpen) return;
   flipBothBrushes(1);
   if (currentLevel === 2) {
     flipBothBrushes(2);
@@ -460,7 +568,7 @@ function flipBothBrushesWithFeedback() {
 }
 
 function adjustRotorSpeed(direction) {
-  if (levelOutcome || isPaused) return;
+  if (levelOutcome || isPaused || isMenuOpen) return;
   const previousSpeed = rotorSpeed;
   rotorSpeed = Math.round(
     Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
@@ -483,7 +591,7 @@ function getEffectiveRotorSpeed(lane = 1) {
 }
 
 function startDash() {
-  if (tutorialActive || isPaused || levelOutcome || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
+  if (tutorialActive || isPaused || isMenuOpen || levelOutcome || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
   isDashing = true;
 }
 
@@ -579,7 +687,7 @@ function spawnTutorialIceberg() {
 }
 
 function updateIcebergs(elapsed) {
-  if (isPaused || levelOutcome) return;
+  if (isPaused || isMenuOpen || levelOutcome) return;
   levelElapsed += elapsed;
   playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
 
@@ -624,7 +732,7 @@ function updateImpactParticles(elapsed) {
 }
 
 function checkIcebergCollisions() {
-  if (isPaused || collisionCooldown > 0 || levelOutcome) return;
+  if (isMenuOpen || isPaused || collisionCooldown > 0 || levelOutcome) return;
 
   const unit = Math.min(width, height);
   for (let index = icebergs.length - 1; index >= 0; index -= 1) {
@@ -736,8 +844,106 @@ function restartLevel() {
 }
 
 function startLevelTwo() {
-  currentLevel = 2;
+  startSelectedLevel(2);
+}
+
+function updateLevelSelection() {
+  selectLevelTwoButton.disabled = !levelTwoUnlocked;
+  levelTwoLockNote.hidden = levelTwoUnlocked;
+  selectLevelTwoButton.setAttribute(
+    "aria-label",
+    levelTwoUnlocked
+      ? "Start Level 2: Split Current"
+      : "Level 2 locked. Complete Level 1 to unlock.",
+  );
+}
+
+function showMainMenuPanel() {
+  mainMenuPanel.hidden = false;
+  levelSelectPanel.hidden = true;
+  instructionsPanel.hidden = true;
+  menuStartButton.textContent = !gameHasStarted
+    ? "START EXPEDITION"
+    : levelOutcome
+      ? `RESTART LEVEL ${currentLevel}`
+      : "RESUME EXPEDITION";
+  menuStartButton.focus({ preventScroll: true });
+}
+
+function startSelectedLevel(level) {
+  if (level === 2 && !levelTwoUnlocked) return;
+  currentLevel = level;
+  gameHasStarted = true;
+  isMenuOpen = false;
+  isPaused = false;
+  mainMenuPanel.hidden = true;
+  levelSelectPanel.hidden = true;
+  instructionsPanel.hidden = true;
+  pausePanel.hidden = true;
+  outcomePanel.hidden = true;
+  gameShell.classList.remove("is-menu", "is-paused");
+  startBackgroundMusic();
   restartLevel();
+  (currentLevel === 1 ? tutorialSkip : pauseButton).focus({ preventScroll: true });
+}
+
+function startOrResumeFromMenu() {
+  if (gameHasStarted && !levelOutcome) {
+    isMenuOpen = false;
+    mainMenuPanel.hidden = true;
+    gameShell.classList.remove("is-menu");
+    previousFrame = null;
+    startBackgroundMusic();
+    pauseButton.focus({ preventScroll: true });
+    scheduleGameFrame();
+    return;
+  }
+  startSelectedLevel(currentLevel);
+}
+
+function openMainMenu() {
+  startBackgroundMusic();
+  isMenuOpen = true;
+  isPaused = false;
+  stopDash();
+  pausePanel.hidden = true;
+  outcomePanel.hidden = true;
+  pauseButton.textContent = "PAUSE";
+  pauseButton.setAttribute("aria-label", "Pause game");
+  pauseButton.setAttribute("aria-pressed", "false");
+  gameShell.classList.remove("is-paused");
+  gameShell.classList.add("is-menu");
+  showMainMenuPanel();
+  scheduleGameFrame();
+}
+
+function openLevelSelect() {
+  startBackgroundMusic();
+  updateLevelSelection();
+  mainMenuPanel.hidden = true;
+  levelSelectPanel.hidden = false;
+  instructionsPanel.hidden = true;
+  selectLevelOneButton.focus({ preventScroll: true });
+}
+
+function openInstructions() {
+  startBackgroundMusic();
+  mainMenuPanel.hidden = true;
+  levelSelectPanel.hidden = true;
+  instructionsPanel.hidden = false;
+  instructionsStartButton.focus({ preventScroll: true });
+}
+
+function trapFocus(event, elements) {
+  const focusable = elements.filter((element) => !element.hidden && !element.disabled);
+  if (focusable.length === 0) return;
+  event.preventDefault();
+  const focusedIndex = focusable.indexOf(document.activeElement);
+  const direction = event.shiftKey ? -1 : 1;
+  const nextIndex = focusedIndex < 0
+    ? event.shiftKey ? focusable.length - 1 : 0
+    : (focusedIndex + direction + focusable.length) % focusable.length;
+  focusable[nextIndex].focus({ preventScroll: true });
 }
 
 function setPaused(paused) {
@@ -1390,8 +1596,8 @@ function scheduleGameFrame() {
 function frame(timestamp) {
   animationFrameId = null;
   const firstFrame = previousFrame === null;
-  const elapsed = firstFrame || isPaused ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
-  const delta = firstFrame || isPaused ? 0 : elapsed * 60;
+  const elapsed = firstFrame || isPaused || isMenuOpen ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
+  const delta = firstFrame || isPaused || isMenuOpen ? 0 : elapsed * 60;
   previousFrame = timestamp;
   updateTutorialProgress(elapsed);
   collisionCooldown = Math.max(0, collisionCooldown - elapsed);
@@ -1401,7 +1607,7 @@ function frame(timestamp) {
   updateImpactParticles(elapsed);
   checkIcebergCollisions();
   const effectiveRotorSpeed = getEffectiveRotorSpeed();
-  if (!levelOutcome) {
+  if (!levelOutcome && !isPaused && !isMenuOpen) {
     rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
     if (currentLevel === 2) {
       secondaryRotorAngle = (secondaryRotorAngle + elapsed * getEffectiveRotorSpeed(2)) % (Math.PI * 2);
@@ -1425,12 +1631,12 @@ function frame(timestamp) {
     laneTwoAngleOutput.textContent = `${String(secondAngleDegrees).padStart(3, "0")}°`;
     laneTwoSpeedOutput.textContent = `${secondSpeedDegrees}°/S`;
   }
-  if (!levelOutcome && !isPaused) updateBatteryHUD(elapsed);
+  if (!levelOutcome && !isPaused && !isMenuOpen) updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
   const secondContacts = currentLevel === 2 ? getBrushContacts(2) : null;
   updateLevelProgress(elapsed, contacts, secondContacts);
-  updateAlignmentSparks(timestamp, elapsed, contacts, secondContacts);
+  if (!isMenuOpen) updateAlignmentSparks(timestamp, elapsed, contacts, secondContacts);
   if (currentLevel === 2) {
     updateBrushStatus(laneOneBrushLeftStatus, contacts.left, "Lane 1 left");
     updateBrushStatus(laneOneBrushRightStatus, contacts.right, "Lane 1 right");
@@ -1448,7 +1654,7 @@ function frame(timestamp) {
   drawPlayerBoat(timestamp);
   drawCollisionEffects();
   drawSnow(delta * (isDashing ? 1.7 : 1));
-  if (!isPaused && !levelOutcome) scheduleGameFrame();
+  if (isMenuOpen || (!isPaused && !levelOutcome)) scheduleGameFrame();
 }
 
 tutorialNext.addEventListener("click", () => {
@@ -1462,10 +1668,22 @@ tutorialNext.addEventListener("click", () => {
 tutorialSkip.addEventListener("click", finishTutorial);
 outcomeRestart.addEventListener("click", restartLevel);
 outcomeContinue.addEventListener("click", startLevelTwo);
+outcomeMenuButton.addEventListener("click", openMainMenu);
+menuButton.addEventListener("click", openMainMenu);
+menuStartButton.addEventListener("click", startOrResumeFromMenu);
+menuLevelsButton.addEventListener("click", openLevelSelect);
+menuInstructionsButton.addEventListener("click", openInstructions);
+audioToggleButton.addEventListener("click", toggleAudio);
+selectLevelOneButton.addEventListener("click", () => startSelectedLevel(1));
+selectLevelTwoButton.addEventListener("click", () => startSelectedLevel(2));
+levelSelectBackButton.addEventListener("click", showMainMenuPanel);
+instructionsStartButton.addEventListener("click", startOrResumeFromMenu);
+instructionsBackButton.addEventListener("click", showMainMenuPanel);
 pauseButton.addEventListener("click", togglePause);
 restartButton.addEventListener("click", restartLevel);
 resumeButton.addEventListener("click", () => setPaused(false));
 pauseRestartButton.addEventListener("click", restartLevel);
+pauseMenuButton.addEventListener("click", openMainMenu);
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 laneOneBrushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left", 1));
@@ -1473,16 +1691,30 @@ laneOneBrushRightStatus.addEventListener("click", () => flipBrushWithFeedback("r
 laneTwoBrushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left", 2));
 laneTwoBrushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right", 2));
 window.addEventListener("keydown", (event) => {
-  if (levelOutcome && event.code !== "KeyR") {
-    if (event.code === "Tab") {
+  if (isMenuOpen) {
+    if (event.code === "Escape") {
       event.preventDefault();
-      const buttons = [outcomeRestart, outcomeContinue].filter((button) => !button.hidden);
-      const focusedIndex = buttons.indexOf(document.activeElement);
-      const direction = event.shiftKey ? -1 : 1;
-      const nextIndex = focusedIndex < 0
-        ? 0
-        : (focusedIndex + direction + buttons.length) % buttons.length;
-      buttons[nextIndex].focus();
+      if (mainMenuPanel.hidden) {
+        showMainMenuPanel();
+      } else if (gameHasStarted && !levelOutcome) {
+        startOrResumeFromMenu();
+      }
+    } else if (event.code === "Tab") {
+      const focusTargets = !mainMenuPanel.hidden
+        ? [menuStartButton, menuLevelsButton, menuInstructionsButton, audioToggleButton]
+        : !levelSelectPanel.hidden
+          ? [selectLevelOneButton, selectLevelTwoButton, levelSelectBackButton]
+          : [instructionsStartButton, instructionsBackButton];
+      trapFocus(event, focusTargets);
+    }
+    return;
+  }
+  if (levelOutcome && event.code !== "KeyR") {
+    if (event.code === "Escape") {
+      event.preventDefault();
+      openMainMenu();
+    } else if (event.code === "Tab") {
+      trapFocus(event, [outcomeRestart, outcomeContinue, outcomeMenuButton]);
     }
     return;
   }
@@ -1493,14 +1725,7 @@ window.addEventListener("keydown", (event) => {
     } else if (event.code === "KeyR") {
       restartLevel();
     } else if (event.code === "Tab") {
-      event.preventDefault();
-      const buttons = [resumeButton, pauseRestartButton];
-      const focusedIndex = buttons.indexOf(document.activeElement);
-      const direction = event.shiftKey ? -1 : 1;
-      const nextIndex = focusedIndex < 0
-        ? event.shiftKey ? buttons.length - 1 : 0
-        : (focusedIndex + direction + buttons.length) % buttons.length;
-      buttons[nextIndex].focus();
+      trapFocus(event, [resumeButton, pauseRestartButton, pauseMenuButton]);
     }
     return;
   }
@@ -1544,7 +1769,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopDash();
 });
 window.addEventListener("pointermove", (event) => {
-  if (isPaused || levelOutcome) return;
+  if (isPaused || isMenuOpen || levelOutcome) return;
   const pointerX = event.clientX / width;
   playerBoat.targetX = currentLevel === 2
     ? pointerX < 0.5
@@ -1555,4 +1780,7 @@ window.addEventListener("pointermove", (event) => {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 renderTutorialStep();
+updateLevelSelection();
+updateAudioToggle();
+showMainMenuPanel();
 scheduleGameFrame();

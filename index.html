@@ -12,7 +12,7 @@
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell is-tutorial">
+    <main class="game-shell is-tutorial is-menu">
       <canvas id="game-canvas" aria-label="A glacial fjord with a rotating commutator rig and a mouse-steered boat avoiding floating icebergs"></canvas>
       <header class="top-bar">
         <a class="wordmark" href="#" aria-label="Fjord Commutator home">
@@ -21,6 +21,7 @@
         </a>
         <div class="top-actions">
           <div class="live-status"><span class="status-dot"></span><span id="level-status">SYSTEM ONLINE</span></div>
+          <button class="hud-button" id="menu-button" type="button" aria-label="Open main menu">MENU</button>
           <button class="hud-button" id="pause-button" type="button" aria-label="Pause game" aria-pressed="false">PAUSE</button>
           <button class="hud-button" id="restart-button" type="button" aria-label="Restart current level">RESTART</button>
         </div>
@@ -152,6 +153,7 @@
           <p class="outcome-description" id="outcome-description"></p>
           <button class="outcome-restart" id="outcome-restart" type="button">RESTART LEVEL</button>
           <button class="outcome-continue" id="outcome-continue" type="button" hidden>CONTINUE TO LEVEL 2</button>
+          <button class="outcome-continue" id="outcome-menu" type="button">MAIN MENU</button>
         </div>
       </section>
       <section class="outcome-overlay pause-overlay" id="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-heading" aria-describedby="pause-description" hidden>
@@ -161,6 +163,56 @@
           <p class="outcome-description" id="pause-description">Rotor, obstacles, timer, and batteries are paused.</p>
           <button class="outcome-continue" id="resume-button" type="button">RESUME</button>
           <button class="outcome-restart" id="pause-restart-button" type="button">RESTART LEVEL</button>
+          <button class="outcome-continue" id="pause-menu-button" type="button">MAIN MENU</button>
+        </div>
+      </section>
+      <section class="menu-overlay" id="main-menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" aria-describedby="menu-description">
+        <div class="menu-card">
+          <p class="menu-kicker">FIELD NOTES / 01 · SVALBARD</p>
+          <h1 class="menu-title" id="menu-title">FJORD<br><span>COMMUTATOR</span></h1>
+          <p class="menu-description" id="menu-description">Restore the current. Navigate the ice. Carry power through the fjord.</p>
+          <div class="menu-actions">
+            <button class="menu-button menu-button-primary" id="menu-start" type="button">START EXPEDITION</button>
+            <button class="menu-button" id="menu-levels" type="button">SELECT LEVEL</button>
+            <button class="menu-button" id="menu-instructions" type="button">INSTRUCTIONS</button>
+            <button class="menu-button menu-audio-button" id="audio-toggle" type="button" aria-pressed="true">AUDIO: ON</button>
+          </div>
+          <p class="menu-footnote">45 SECONDS OF CURRENT · TWO BATTERY CELLS · ONE NARROW PASSAGE</p>
+        </div>
+      </section>
+      <section class="menu-overlay" id="level-select-panel" role="dialog" aria-modal="true" aria-labelledby="level-select-title" hidden>
+        <div class="menu-card">
+          <p class="menu-kicker">CHOOSE YOUR ROUTE</p>
+          <h2 class="menu-heading" id="level-select-title">SELECT LEVEL</h2>
+          <div class="level-options">
+            <button class="level-option" id="select-level-one" type="button">
+              <span class="level-option-number">01</span>
+              <span class="level-option-copy"><strong>THE COMMUTATOR</strong><small>Single lane · guided introduction</small></span>
+            </button>
+            <button class="level-option" id="select-level-two" type="button" disabled aria-describedby="level-two-lock">
+              <span class="level-option-number">02</span>
+              <span class="level-option-copy"><strong>SPLIT CURRENT</strong><small>Two lanes · dual commutators</small></span>
+            </button>
+          </div>
+          <p class="level-lock-note" id="level-two-lock">Complete Level 1 to unlock this route.</p>
+          <button class="menu-button" id="level-select-back" type="button">BACK TO MENU</button>
+        </div>
+      </section>
+      <section class="menu-overlay" id="instructions-panel" role="dialog" aria-modal="true" aria-labelledby="instructions-title" hidden>
+        <div class="menu-card instructions-card">
+          <p class="menu-kicker">FIELD GUIDE</p>
+          <h2 class="menu-heading" id="instructions-title">HOW TO PLAY</h2>
+          <ul class="instruction-list">
+            <li><strong>ALIGN THE BRUSHES</strong><span>Each brush must match the commutator segment. Click a brush or press Q/E; Space flips both (all four in Level 2).</span></li>
+            <li><strong>MANAGE ROTOR SPEED</strong><span>Use A/D or the arrow keys. Shift dashes; high speed drains both batteries.</span></li>
+            <li><strong>STEER THROUGH THE ICE</strong><span>Move the mouse horizontally to guide the boat away from calving icebergs.</span></li>
+            <li><strong>KEEP CURRENT FLOWING</strong><span>Hold direct current to build progress. Restore an interrupted circuit within 3 seconds.</span></li>
+            <li><strong>LEVEL 2</strong><span>After completing Level 1, maintain current in both lanes. Use U/O for Lane 2 brushes.</span></li>
+          </ul>
+          <div class="menu-actions menu-actions-inline">
+            <button class="menu-button menu-button-primary" id="instructions-start" type="button">START / RESUME</button>
+            <button class="menu-button" id="instructions-back" type="button">BACK TO MENU</button>
+          </div>
         </div>
       </section>
       <div class="frame-corner frame-corner-left" aria-hidden="true"></div>

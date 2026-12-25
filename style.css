@@ -499,6 +499,248 @@ body {
   backdrop-filter: blur(7px);
 }
 
+.menu-overlay {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: clamp(16px, 4vh, 32px);
+  background:
+    radial-gradient(ellipse at 50% 38%, rgb(46 95 111 / 48%), transparent 68%),
+    rgb(3 14 23 / 77%);
+  backdrop-filter: blur(8px);
+  animation: menu-fade-in 240ms ease-out both;
+}
+
+.menu-overlay[hidden] {
+  display: none;
+}
+
+.game-shell.is-menu .intro {
+  visibility: hidden;
+}
+
+.menu-card {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  margin: auto;
+  padding: clamp(22px, 5vw, 40px);
+  border: 1px solid rgb(206 234 239 / 38%);
+  border-radius: 5px;
+  background:
+    linear-gradient(145deg, rgb(16 48 63 / 97%), rgb(7 27 42 / 97%));
+  box-shadow: 0 24px 90px rgb(0 0 0 / 44%), inset 0 1px rgb(238 248 252 / 7%);
+  text-align: center;
+  animation: menu-card-enter 300ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+.menu-kicker {
+  margin: 0 0 16px;
+  color: #9ec8d0;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+}
+
+.menu-title {
+  color: #f2f8fa;
+  font-size: clamp(44px, 7.6vw, 76px);
+  line-height: 0.94;
+}
+
+.menu-title span {
+  color: #b9d8e2;
+  font-size: 0.54em;
+  letter-spacing: 0.13em;
+}
+
+.menu-description {
+  max-width: 340px;
+  margin: 18px auto 24px;
+  color: rgb(218 237 243 / 78%);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.menu-actions {
+  display: grid;
+  width: min(310px, 100%);
+  gap: 9px;
+  margin: 0 auto;
+}
+
+.menu-button {
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid rgb(206 234 239 / 29%);
+  border-radius: 3px;
+  background: rgb(15 44 56 / 76%);
+  color: #d8eeec;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.menu-button:hover,
+.level-option:not(:disabled):hover {
+  border-color: rgb(133 234 217 / 72%);
+  background: rgb(33 75 87 / 88%);
+  transform: translateY(-1px);
+}
+
+.menu-button-primary {
+  border-color: rgb(133 234 217 / 72%);
+  background: linear-gradient(110deg, rgb(42 111 111 / 90%), rgb(24 73 83 / 90%));
+  color: #d5fff4;
+}
+
+.menu-button:focus-visible,
+.level-option:focus-visible {
+  outline: 1px solid #bdf5e9;
+  outline-offset: 3px;
+}
+
+.menu-audio-button {
+  color: #a9d5d7;
+}
+
+.menu-footnote {
+  margin: 22px 0 0;
+  color: rgb(199 226 235 / 54%);
+  font-family: "DM Mono", monospace;
+  font-size: 7px;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+}
+
+.menu-heading {
+  margin: 0 0 24px;
+  color: #eef8fc;
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.level-options {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+.level-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px;
+  border: 1px solid rgb(206 234 239 / 29%);
+  border-radius: 3px;
+  background: rgb(15 44 56 / 62%);
+  color: #eef8fc;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.level-option:disabled {
+  opacity: 0.47;
+  cursor: not-allowed;
+}
+
+.level-option-number {
+  color: #a6f0d6;
+  font-family: "DM Mono", monospace;
+  font-size: 22px;
+}
+
+.level-option-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.level-option-copy strong {
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.level-option-copy small {
+  color: rgb(218 237 243 / 68%);
+  font-size: 11px;
+}
+
+.level-lock-note {
+  min-height: 18px;
+  margin: 0 0 16px;
+  color: #e5b789;
+  font-size: 10px;
+}
+
+.instructions-card {
+  width: min(620px, 100%);
+}
+
+.instruction-list {
+  display: grid;
+  gap: 13px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.instruction-list li {
+  display: grid;
+  gap: 4px;
+  padding-left: 13px;
+  border-left: 1px solid rgb(133 234 217 / 55%);
+}
+
+.instruction-list strong {
+  color: #bdf5e9;
+  font-family: "DM Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.instruction-list span {
+  color: rgb(231 243 242 / 78%);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.menu-actions-inline {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes menu-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .outcome-card {
   width: min(420px, 100%);
   padding: clamp(24px, 6vw, 42px);
@@ -886,6 +1128,36 @@ h1 span {
     letter-spacing: 0.04em;
   }
 
+  .menu-overlay {
+    padding: 14px;
+  }
+
+  .menu-card {
+    max-height: calc(100vh - 28px);
+    padding: 22px 16px;
+  }
+
+  .menu-title {
+    font-size: clamp(40px, 11vw, 60px);
+  }
+
+  .menu-description {
+    margin: 14px auto 19px;
+    font-size: 12px;
+  }
+
+  .menu-footnote {
+    font-size: 6px;
+  }
+
+  .instruction-list {
+    gap: 10px;
+  }
+
+  .instruction-list span {
+    font-size: 10px;
+  }
+
   .game-shell.is-tutorial .intro {
     visibility: hidden;
   }
@@ -991,6 +1263,16 @@ h1 span {
   }
 
   .battery-fill {
+    transition: none;
+  }
+
+  .menu-overlay,
+  .menu-card {
+    animation: none;
+  }
+
+  .menu-button,
+  .level-option {
     transition: none;
   }
 }

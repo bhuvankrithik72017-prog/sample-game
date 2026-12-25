@@ -4,13 +4,15 @@ A single-screen HTML5 canvas game starter with a glacier-themed animated backgro
 
 ## Run locally
 
-Open `index.html` in a browser, or start a local server from this directory:
+Open `index.html` in a modern browser, or start a local server from this directory. No packages or build step are required:
 
 ```sh
 python3 -m http.server
 ```
 
 Then visit `http://localhost:8000`.
+
+Start the expedition from the main menu. Choose **Select Level** to replay an unlocked route, or open **Instructions** for the field guide. Audio is synthesized in the browser and can be muted from the menu; start the game or enable audio to satisfy browser audio-activation rules.
 
 ## Controls
 
@@ -21,6 +23,7 @@ Then visit `http://localhost:8000`.
 - Hold **Shift** to dash: rotor speed temporarily increases by 1.75× (up to 6 rad/s), and fjord motion speeds up. Release Shift or deplete either cell to end the dash.
 - Use **Pause** or **Escape** to pause/resume; the gameplay timer and simulation stop while paused.
 - Use the **Restart** button or press **R** to restart the current level, including the Level 1 tutorial.
+- Use **Menu** to return to the main menu without losing the current run; choose **Resume Expedition** to continue.
 
 ## Level 1 tutorial
 
@@ -28,7 +31,7 @@ The guided tutorial introduces the single commutator, rotor rotation, brush alig
 
 ## Level 1 completion
 
-Accumulate 45 seconds of flowing current to reach the target and win. Progress pauses while current is interrupted; restore alignment within 3 seconds or the level ends in defeat. Colliding with an iceberg during play also causes immediate defeat. Victory and defeat screens offer a level restart.
+Accumulate 45 seconds of flowing current to reach the target and win. Progress pauses while current is interrupted; restore alignment within 3 seconds or the level ends in defeat. Colliding with an iceberg during play also causes immediate defeat. Victory and defeat screens offer a level restart or return to the main menu. Level 2 becomes selectable after a Level 1 victory.
 
 The HUD timer tracks elapsed gameplay time, excluding the tutorial and any paused time.
 
