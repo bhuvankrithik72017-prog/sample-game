@@ -1,7 +1,13 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const rotorAngleOutput = document.querySelector("#rotor-angle");
+const brushLeftStatus = document.querySelector("#brush-left");
+const brushRightStatus = document.querySelector("#brush-right");
 const rotorSpeed = 1.8;
+const segmentCount = 8;
+const segmentGap = 0.2;
+const fullRotation = Math.PI * 2;
+const segmentAngle = fullRotation / segmentCount;
 
 const snowflakes = Array.from({ length: 75 }, () => ({
   x: Math.random(),
@@ -17,6 +23,28 @@ let height = 0;
 let previousFrame = 0;
 let rotorAngle = 0;
 let displayedRotorAngle = -1;
+
+function detectBrushContact(angle, brushAngle) {
+  const relativeAngle = ((brushAngle - angle) % fullRotation + fullRotation) % fullRotation;
+  const segment = Math.floor(relativeAngle / segmentAngle);
+  const positionInSegment = relativeAngle % segmentAngle;
+  return {
+    active: positionInSegment >= segmentGap / 2 && positionInSegment <= segmentAngle - segmentGap / 2,
+    segment,
+  };
+}
+
+function updateBrushStatus(element, contact, side) {
+  const state = `${contact.active}-${contact.segment}`;
+  if (element.dataset.contactState === state) return;
+
+  element.dataset.contactState = state;
+  element.classList.toggle("is-contacting", contact.active);
+  element.setAttribute(
+    "aria-label",
+    `${side} brush ${contact.active ? "contacting" : "not contacting"} segment ${contact.segment + 1}`,
+  );
+}
 
 function resizeCanvas() {
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -82,7 +110,7 @@ function drawIcePlatform(x, y, halfWidth, halfHeight) {
   );
 }
 
-function drawCommutator(time, angle) {
+function drawCommutator(time, angle, contacts) {
   const unit = Math.min(width, height) * 0.12;
   const pulse = 0.65 + (Math.sin(time * 0.008) + 1) * 0.16;
 
@@ -127,10 +155,14 @@ function drawCommutator(time, angle) {
   context.stroke();
 
   for (const side of [-1, 1]) {
+    const contact = side < 0 ? contacts.left : contacts.right;
+    const terminalColor = side < 0 ? "116, 232, 224" : "255, 190, 111";
+    const terminalGlow = contact.active ? pulse : 0.2;
+
     context.fillStyle = "#344b52";
     context.fillRect(side * 0.43 - 0.07, -0.15, 0.14, 0.25);
-    context.fillStyle = "#d99b5f";
-    context.fillRect(side * 0.4 - 0.035, -0.11, 0.07, 0.17);
+    context.fillStyle = contact.active ? "#bdf5e9" : "#d99b5f";
+    context.fillRect(side * 0.31 - 0.05, -0.075, 0.1, 0.12);
 
     context.beginPath();
     context.arc(side * 0.59, 0.13, 0.075, 0, Math.PI * 2);
@@ -138,9 +170,9 @@ function drawCommutator(time, angle) {
     context.fill();
     context.beginPath();
     context.arc(side * 0.59, 0.13, 0.043, 0, Math.PI * 2);
-    context.fillStyle = side < 0 ? `rgba(116, 232, 224, ${pulse})` : `rgba(255, 190, 111, ${pulse})`;
+    context.fillStyle = `rgba(${terminalColor}, ${terminalGlow})`;
     context.fill();
-    context.strokeStyle = side < 0 ? "rgba(116, 232, 224, 0.45)" : "rgba(255, 190, 111, 0.45)";
+    context.strokeStyle = `rgba(${terminalColor}, ${contact.active ? 0.45 : 0.16})`;
     context.lineWidth = 0.035;
     context.beginPath();
     context.arc(side * 0.59, 0.13, 0.105 + pulse * 0.035, 0, Math.PI * 2);
@@ -174,6 +206,24 @@ function drawCommutator(time, angle) {
   }
   context.restore();
 
+  context.save();
+  context.translate(0, -0.015);
+  context.rotate(angle);
+  for (let segment = 0; segment < segmentCount; segment += 1) {
+    const start = segment * segmentAngle + segmentGap / 2;
+    const end = (segment + 1) * segmentAngle - segmentGap / 2;
+    context.beginPath();
+    context.arc(0, 0, 0.278, start, end);
+    context.arc(0, 0, 0.218, end, start, true);
+    context.closePath();
+    context.fillStyle = segment % 2 === 0 ? "#d59a60" : "#e4b77b";
+    context.fill();
+    context.strokeStyle = "#334c53";
+    context.lineWidth = 0.012;
+    context.stroke();
+  }
+  context.restore();
+
   const hub = context.createRadialGradient(-0.025, -0.04, 0.01, 0, -0.015, 0.09);
   hub.addColorStop(0, "#fff0c8");
   hub.addColorStop(0.55, "#e5a85f");
@@ -197,7 +247,7 @@ function drawCommutator(time, angle) {
   context.restore();
 }
 
-function drawFjord(time, angle) {
+function drawFjord(time, angle, contacts) {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#102f45");
   sky.addColorStop(0.46, "#397185");
@@ -302,7 +352,7 @@ function drawFjord(time, angle) {
   drawIcePlatform(0.505, 0.62, 0.036, 0.012);
   drawIcePlatform(0.55, 0.72, 0.066, 0.02);
   drawIcePlatform(0.52, 0.84, 0.15, 0.045);
-  drawCommutator(time, angle);
+  drawCommutator(time, angle, contacts);
 }
 
 function drawSnow(delta) {
@@ -334,7 +384,14 @@ function frame(timestamp) {
     displayedRotorAngle = angleDegrees;
   }
 
-  drawFjord(timestamp, rotorAngle);
+  const contacts = {
+    left: detectBrushContact(rotorAngle, Math.PI),
+    right: detectBrushContact(rotorAngle, 0),
+  };
+  updateBrushStatus(brushLeftStatus, contacts.left, "Left");
+  updateBrushStatus(brushRightStatus, contacts.right, "Right");
+
+  drawFjord(timestamp, rotorAngle, contacts);
   drawSnow(delta);
   window.requestAnimationFrame(frame);
 }

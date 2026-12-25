@@ -189,10 +189,41 @@ h1 span {
   transform: translateY(-50%);
 }
 
-.rotor-readout output {
+.rotor-angle {
   color: #bdf5e9;
   font-size: 12px;
   letter-spacing: 0.08em;
+}
+
+.contact-status {
+  display: flex;
+  gap: 10px;
+  padding-top: 3px;
+  border-top: 1px solid rgb(206 234 239 / 18%);
+}
+
+.contact-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(213 234 239 / 55%);
+  font-size: 7px;
+}
+
+.contact-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #536b73;
+}
+
+.contact-indicator.is-contacting {
+  color: #bdf5e9;
+}
+
+.contact-indicator.is-contacting .contact-dot {
+  background: #85ead9;
+  box-shadow: 0 0 7px rgb(133 234 217 / 75%);
 }
 
 .bottom-bar {
