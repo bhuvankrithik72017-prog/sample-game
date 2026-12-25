@@ -34,6 +34,50 @@ function drawPolygon(points, fill) {
   context.fill();
 }
 
+function drawPolyline(points, stroke, lineWidth = 1) {
+  context.beginPath();
+  context.moveTo(points[0][0] * width, points[0][1] * height);
+  for (let index = 1; index < points.length; index += 1) {
+    context.lineTo(points[index][0] * width, points[index][1] * height);
+  }
+  context.strokeStyle = stroke;
+  context.lineWidth = lineWidth;
+  context.stroke();
+}
+
+function drawIcePlatform(x, y, halfWidth, halfHeight) {
+  drawPolygon(
+    [
+      [x - halfWidth * 0.72, y + halfHeight * 0.05],
+      [x - halfWidth * 0.62, y + halfHeight * 0.46],
+      [x + halfWidth * 0.2, y + halfHeight * 0.72],
+      [x + halfWidth * 0.92, y + halfHeight * 0.2],
+      [x + halfWidth * 0.87, y - halfHeight * 0.05],
+    ],
+    "#6795a0",
+  );
+  drawPolygon(
+    [
+      [x - halfWidth, y],
+      [x - halfWidth * 0.68, y - halfHeight * 0.62],
+      [x + halfWidth * 0.26, y - halfHeight],
+      [x + halfWidth, y - halfHeight * 0.15],
+      [x + halfWidth * 0.48, y + halfHeight * 0.3],
+      [x - halfWidth * 0.25, y + halfHeight * 0.25],
+    ],
+    "#d9ebeb",
+  );
+  drawPolygon(
+    [
+      [x - halfWidth * 0.68, y - halfHeight * 0.62],
+      [x + halfWidth * 0.26, y - halfHeight],
+      [x + halfWidth * 0.02, y - halfHeight * 0.12],
+      [x - halfWidth * 0.25, y + halfHeight * 0.25],
+    ],
+    "#f1f7f3",
+  );
+}
+
 function drawFjord(time) {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#102f45");
@@ -57,55 +101,89 @@ function drawFjord(time) {
   context.fillRect(0, 0, width, height * 0.68);
 
   drawPolygon(
-    [[0, 0.56], [0.12, 0.37], [0.2, 0.5], [0.34, 0.28], [0.46, 0.51], [0.61, 0.31], [0.77, 0.52], [0.9, 0.36], [1, 0.49], [1, 0.78], [0, 0.78]],
-    "#284e62",
+    [[0, 0.56], [0.1, 0.39], [0.18, 0.49], [0.32, 0.25], [0.46, 0.52], [0.62, 0.29], [0.76, 0.51], [0.9, 0.34], [1, 0.48], [1, 0.73], [0, 0.73]],
+    "#24485c",
   );
   drawPolygon(
-    [[0, 0.61], [0.11, 0.44], [0.2, 0.56], [0.34, 0.35], [0.44, 0.55], [0.61, 0.37], [0.73, 0.58], [0.9, 0.42], [1, 0.55], [1, 0.77], [0, 0.77]],
-    "#406d7e",
+    [[0, 0.6], [0.1, 0.46], [0.18, 0.54], [0.32, 0.33], [0.44, 0.57], [0.62, 0.36], [0.75, 0.57], [0.9, 0.42], [1, 0.54], [1, 0.73], [0, 0.73]],
+    "#456f80",
   );
 
   drawPolygon(
-    [[0.29, 0.56], [0.34, 0.35], [0.37, 0.42], [0.39, 0.34], [0.45, 0.57], [0.42, 0.64], [0.34, 0.63]],
-    "#d5e8e8",
+    [[0.09, 0.48], [0.1, 0.46], [0.18, 0.54], [0.32, 0.33], [0.44, 0.57], [0.4, 0.55], [0.32, 0.4], [0.18, 0.59]],
+    "#b9d3d9",
   );
   drawPolygon(
-    [[0.34, 0.35], [0.37, 0.42], [0.39, 0.34], [0.405, 0.56], [0.38, 0.54], [0.36, 0.58]],
-    "#f0f6f2",
+    [[0.1, 0.46], [0.18, 0.54], [0.32, 0.33], [0.26, 0.47], [0.18, 0.57], [0.13, 0.49]],
+    "#edf5f1",
   );
   drawPolygon(
-    [[0.61, 0.55], [0.68, 0.31], [0.73, 0.42], [0.77, 0.35], [0.84, 0.57], [0.8, 0.65], [0.68, 0.62]],
-    "#c7dfe2",
+    [[0.6, 0.55], [0.62, 0.36], [0.75, 0.57], [0.9, 0.42], [0.98, 0.53], [0.87, 0.58], [0.75, 0.63], [0.68, 0.48]],
+    "#b9d3d9",
   );
   drawPolygon(
-    [[0.68, 0.31], [0.73, 0.42], [0.77, 0.35], [0.79, 0.56], [0.74, 0.53], [0.71, 0.58]],
-    "#ecf4f1",
+    [[0.62, 0.36], [0.75, 0.57], [0.9, 0.42], [0.82, 0.52], [0.75, 0.61], [0.68, 0.46]],
+    "#eff6f2",
   );
 
-  const water = context.createLinearGradient(0, height * 0.62, 0, height);
-  water.addColorStop(0, "#588b9a");
-  water.addColorStop(0.28, "#28586e");
-  water.addColorStop(1, "#102e44");
+  drawPolygon(
+    [[0, 0.57], [0.13, 0.53], [0.3, 0.59], [0.42, 0.68], [0.37, 0.78], [0.3, 0.88], [0.2, 1], [0, 1]],
+    "#9fc4cc",
+  );
+  drawPolygon(
+    [[1, 0.56], [0.88, 0.53], [0.7, 0.59], [0.58, 0.68], [0.63, 0.78], [0.7, 0.88], [0.8, 1], [1, 1]],
+    "#a9cbd0",
+  );
+  drawPolygon(
+    [[0, 0.68], [0.13, 0.61], [0.3, 0.64], [0.39, 0.7], [0.31, 0.76], [0.21, 0.81], [0.08, 0.87], [0, 0.87]],
+    "#c7dfe0",
+  );
+  drawPolygon(
+    [[1, 0.65], [0.87, 0.61], [0.7, 0.65], [0.61, 0.71], [0.69, 0.77], [0.79, 0.81], [0.92, 0.88], [1, 0.87]],
+    "#d1e5e3",
+  );
+
+  const water = context.createLinearGradient(0, height * 0.55, 0, height);
+  water.addColorStop(0, "#6a9eaa");
+  water.addColorStop(0.32, "#326c80");
+  water.addColorStop(1, "#16394f");
   context.fillStyle = water;
-  context.fillRect(0, height * 0.62, width, height * 0.38);
+  context.beginPath();
+  context.moveTo(width * 0.45, height * 0.55);
+  context.lineTo(width * 0.55, height * 0.55);
+  context.lineTo(width * 0.65, height);
+  context.lineTo(width * 0.35, height);
+  context.closePath();
+  context.fill();
 
-  const reflectionAlpha = 0.07 + Math.sin(time * 0.001) * 0.025;
-  context.fillStyle = `rgba(201, 237, 231, ${reflectionAlpha})`;
-  for (let line = 0; line < 18; line += 1) {
-    const y = height * (0.68 + line * 0.017);
-    const lineWidth = width * (0.08 + ((line * 17) % 11) * 0.012);
+  context.save();
+  context.beginPath();
+  context.moveTo(width * 0.45, height * 0.55);
+  context.lineTo(width * 0.55, height * 0.55);
+  context.lineTo(width * 0.65, height);
+  context.lineTo(width * 0.35, height);
+  context.closePath();
+  context.clip();
+
+  const reflectionAlpha = 0.1 + Math.sin(time * 0.001) * 0.025;
+  for (let line = 0; line < 24; line += 1) {
+    const y = height * (0.59 + line * 0.018);
+    const lineWidth = width * (0.035 + ((line * 17) % 11) * 0.009);
     const offset = Math.sin(time * 0.0003 + line) * width * 0.025;
-    context.fillRect(width * 0.52 + offset, y, lineWidth, 1);
+    context.fillStyle = `rgba(201, 237, 231, ${reflectionAlpha})`;
+    context.fillRect(width * 0.5 - lineWidth / 2 + offset, y, lineWidth, 1.2);
   }
+  context.restore();
 
-  drawPolygon(
-    [[0.08, 0.82], [0.17, 0.8], [0.22, 0.83], [0.19, 0.86], [0.1, 0.85]],
-    "rgba(203, 229, 228, 0.72)",
-  );
-  drawPolygon(
-    [[0.76, 0.78], [0.84, 0.77], [0.9, 0.8], [0.87, 0.83], [0.79, 0.82]],
-    "rgba(213, 235, 232, 0.58)",
-  );
+  drawPolyline([[0.04, 0.72], [0.13, 0.7], [0.21, 0.73], [0.27, 0.78]], "rgba(239, 250, 247, 0.55)", 2);
+  drawPolyline([[0.83, 0.7], [0.91, 0.68], [0.98, 0.72]], "rgba(239, 250, 247, 0.56)", 2);
+  drawPolyline([[0.1, 0.83], [0.18, 0.81], [0.24, 0.84], [0.29, 0.9]], "rgba(233, 247, 244, 0.4)", 1.5);
+  drawPolyline([[0.9, 0.82], [0.82, 0.8], [0.76, 0.84], [0.71, 0.91]], "rgba(233, 247, 244, 0.4)", 1.5);
+
+  drawIcePlatform(0.505, 0.62, 0.036, 0.012);
+  drawIcePlatform(0.55, 0.72, 0.066, 0.02);
+  drawIcePlatform(0.48, 0.84, 0.086, 0.026);
+  drawIcePlatform(0.55, 0.96, 0.12, 0.035);
 }
 
 function drawSnow(delta) {
