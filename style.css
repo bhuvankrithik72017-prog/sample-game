@@ -155,9 +155,18 @@ body {
   color: #ffbf86;
 }
 
+.battery-mode.is-impact {
+  color: #ff9295;
+}
+
 .battery-panel.is-dashing {
   border-color: rgb(255 191 134 / 64%);
   box-shadow: 0 0 18px rgb(255 155 95 / 14%);
+}
+
+.battery-panel.is-collision {
+  border-color: rgb(255 83 91 / 78%);
+  box-shadow: 0 0 18px rgb(255 72 88 / 22%);
 }
 
 .battery-cell {

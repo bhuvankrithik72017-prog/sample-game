@@ -13,7 +13,7 @@
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="game-canvas" aria-label="A glacial fjord beneath the northern lights, with a rotating commutator rig"></canvas>
+      <canvas id="game-canvas" aria-label="A glacial fjord with a rotating commutator rig and a mouse-steered boat avoiding floating icebergs"></canvas>
       <header class="top-bar">
         <a class="wordmark" href="#" aria-label="Fjord Commutator home">
           <span class="wordmark-icon" aria-hidden="true">FC</span>
@@ -25,7 +25,7 @@
       <aside class="battery-panel" aria-label="Dual battery levels">
         <div class="battery-heading">
           <span>BATTERY SYSTEM</span>
-          <span class="battery-mode" id="battery-mode">RECHARGING</span>
+          <span class="battery-mode" id="battery-mode" aria-live="polite" aria-atomic="true">RECHARGING</span>
         </div>
         <div class="battery-cell">
           <div class="battery-readout"><span>CELL A</span><span id="battery-a-value">100%</span></div>
@@ -66,8 +66,8 @@
           <span id="current-flow">CURRENT FLOW</span>
         </div>
         <span class="control-hint">
-          <span>CLICK L/R · Q/E · SPACE BOTH</span>
-          <span>A/D · ARROWS · SHIFT DASH · R RESET</span>
+          <span>MOUSE STEERS · CLICK L/R · Q/E</span>
+          <span>SPACE BOTH · ARROWS/A/D SPEED · SHIFT DASH · R RESET</span>
         </span>
       </div>
 

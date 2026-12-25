@@ -16,12 +16,17 @@ Then visit `http://localhost:8000`.
 
 - Click a brush indicator or press **Q/E** to flip the left/right brush; press **Space** to flip both.
 - Press **A/Left/Down** to slow the rotor and **D/Right/Up** to speed it up.
+- Move the mouse horizontally to steer the boat between icebergs.
 - Hold **Shift** to dash: rotor speed temporarily increases by 1.75× (up to 6 rad/s), and fjord motion speeds up. Release Shift or deplete either cell to end the dash.
-- Press **R** to restart with the initial rotor speed and brush alignment.
+- Press **R** to restart the level, restoring the rotor, boat, brushes, batteries, and obstacles.
 
 ## Batteries
 
 The HUD tracks two independent battery cells. Dashing or rotor speeds above 2.7 rad/s drain them (Cell A at 10%/s and Cell B at 8%/s); at or below that threshold they recover slowly (2%/s and 2.5%/s). Restarting the level restores both to full.
+
+## Icebergs
+
+Floating icebergs drift down the channel and collide with the mouse-steered boat. An impact removes 18% from Cell A and 15% from Cell B, slows the rotor by 45% for 1.4 seconds, and triggers a brief impact animation.
 
 ## Alignment feedback
 

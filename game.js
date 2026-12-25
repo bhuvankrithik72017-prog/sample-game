@@ -41,6 +41,11 @@ const segmentCount = 8;
 const segmentGap = 0.2;
 const fullRotation = Math.PI * 2;
 const segmentAngle = fullRotation / segmentCount;
+const initialIcebergs = [
+  { x: 0.48, y: 0.53, drift: 0.003, speed: 0.04, size: 0.034 },
+];
+const playerBoat = { x: 0.5, targetX: 0.5, y: 0.67, radius: 0.024 };
+const impactParticles = [];
 
 const snowflakes = Array.from({ length: 75 }, () => ({
   x: Math.random(),
@@ -61,6 +66,11 @@ let displayedRotorAngle = -1;
 let displayedRotorSpeed = -1;
 let lastSparkAt = -Infinity;
 let audioContext = null;
+let icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
+let icebergSpawnTimer = 0;
+let collisionCooldown = 0;
+let collisionSlowdownRemaining = 0;
+let collisionFlashRemaining = 0;
 let brushPolarities = { left: -1, right: -1 };
 
 function detectBrushContact(angle, brushAngle, polarity) {
@@ -171,7 +181,8 @@ function adjustRotorSpeed(direction) {
 }
 
 function getEffectiveRotorSpeed() {
-  return isDashing ? Math.min(maximumDashSpeed, rotorSpeed * dashSpeedMultiplier) : rotorSpeed;
+  const speed = isDashing ? Math.min(maximumDashSpeed, rotorSpeed * dashSpeedMultiplier) : rotorSpeed;
+  return speed * (collisionSlowdownRemaining > 0 ? 0.55 : 1);
 }
 
 function startDash() {
@@ -202,19 +213,107 @@ function updateBatteryHUD(elapsed) {
 
   if (isDashing && batteryCells.some((cell) => cell.charge <= 0)) stopDash();
 
-  const mode = isDashing ? "dash" : draining ? "high-load" : "recharging";
+  const mode = collisionSlowdownRemaining > 0
+    ? "impact"
+    : isDashing
+      ? "dash"
+      : draining
+        ? "high-load"
+        : "recharging";
   if (batteryModeOutput.dataset.mode !== mode) {
     batteryModeOutput.dataset.mode = mode;
-    batteryModeOutput.textContent = isDashing ? "DASH ACTIVE" : draining ? "HIGH LOAD" : "SLOW RECHARGE";
+    batteryModeOutput.textContent =
+      mode === "impact" ? "ICE IMPACT" : isDashing ? "DASH ACTIVE" : draining ? "HIGH LOAD" : "SLOW RECHARGE";
     batteryModeOutput.classList.toggle("is-draining", draining);
+    batteryModeOutput.classList.toggle("is-impact", mode === "impact");
   }
   batteryPanel.classList.toggle("is-dashing", isDashing);
+  batteryPanel.classList.toggle("is-collision", mode === "impact");
+}
+
+function updateIcebergs(elapsed) {
+  playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
+
+  for (let index = icebergs.length - 1; index >= 0; index -= 1) {
+    const iceberg = icebergs[index];
+    iceberg.x += iceberg.drift * elapsed;
+    iceberg.y += iceberg.speed * elapsed;
+    if (iceberg.x < 0.42 || iceberg.x > 0.58) {
+      iceberg.x = Math.max(0.42, Math.min(0.58, iceberg.x));
+      iceberg.drift *= -1;
+    }
+    if (iceberg.y > 1.05) icebergs.splice(index, 1);
+  }
+
+  icebergSpawnTimer += elapsed;
+  if (icebergSpawnTimer >= 3 && icebergs.length < 6) {
+    icebergSpawnTimer -= 3;
+    icebergs.push({
+      x: 0.46 + Math.random() * 0.08,
+      y: 0.53,
+      drift: (Math.random() - 0.5) * 0.012,
+      speed: 0.035 + Math.random() * 0.02,
+      size: 0.026 + Math.random() * 0.018,
+    });
+  }
+}
+
+function updateImpactParticles(elapsed) {
+  for (let index = impactParticles.length - 1; index >= 0; index -= 1) {
+    const particle = impactParticles[index];
+    particle.remaining -= elapsed;
+    particle.x += particle.velocityX * elapsed;
+    particle.y += particle.velocityY * elapsed;
+    particle.velocityY += 150 * elapsed;
+    if (particle.remaining <= 0) impactParticles.splice(index, 1);
+  }
+}
+
+function checkIcebergCollisions() {
+  if (collisionCooldown > 0) return;
+
+  const unit = Math.min(width, height);
+  for (let index = icebergs.length - 1; index >= 0; index -= 1) {
+    const iceberg = icebergs[index];
+    const offsetX = (playerBoat.x - iceberg.x) * width;
+    const offsetY = (playerBoat.y - iceberg.y) * height;
+    const collisionRadius = unit * (playerBoat.radius + iceberg.size * 0.8);
+    if (offsetX * offsetX + offsetY * offsetY > collisionRadius * collisionRadius) continue;
+
+    icebergs.splice(index, 1);
+    batteryCells[0].charge = Math.max(0, batteryCells[0].charge - 18);
+    batteryCells[1].charge = Math.max(0, batteryCells[1].charge - 15);
+    collisionCooldown = 1.5;
+    collisionSlowdownRemaining = 1.4;
+    collisionFlashRemaining = 0.55;
+    for (let particle = 0; particle < 14; particle += 1) {
+      const angle = (Math.PI * 2 * particle) / 14 + Math.random() * 0.3;
+      const speed = 45 + Math.random() * 95;
+      impactParticles.push({
+        x: playerBoat.x * width,
+        y: playerBoat.y * height,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        remaining: 0.35 + Math.random() * 0.25,
+        lifetime: 0.6,
+      });
+    }
+    break;
+  }
 }
 
 function restartLevel() {
   rotorAngle = initialRotorAngle;
   rotorSpeed = initialRotorSpeed;
   isDashing = false;
+  playerBoat.x = 0.5;
+  playerBoat.targetX = 0.5;
+  icebergs = initialIcebergs.map((iceberg) => ({ ...iceberg }));
+  icebergSpawnTimer = 0;
+  collisionCooldown = 0;
+  collisionSlowdownRemaining = 0;
+  collisionFlashRemaining = 0;
+  impactParticles.length = 0;
   brushPolarities = { left: -1, right: -1 };
   for (const cell of batteryCells) {
     cell.charge = 100;
@@ -289,6 +388,102 @@ function drawIcePlatform(x, y, halfWidth, halfHeight) {
     ],
     "#f1f7f3",
   );
+}
+
+function drawIcebergs() {
+  const unit = Math.min(width, height);
+  for (const iceberg of icebergs) {
+    drawIcePlatform(
+      iceberg.x,
+      iceberg.y,
+      (iceberg.size * unit * 1.35) / width,
+      (iceberg.size * unit * 0.9) / height,
+    );
+  }
+}
+
+function drawPlayerBoat(time) {
+  const unit = Math.min(width, height) * 0.026;
+  const shake = collisionSlowdownRemaining > 0 ? Math.sin(time * 0.07) * 0.09 : 0;
+
+  context.save();
+  context.translate(playerBoat.x * width, playerBoat.y * height);
+  context.rotate(shake);
+  context.scale(unit, unit);
+
+  context.fillStyle = "rgba(6, 24, 36, 0.4)";
+  context.beginPath();
+  context.ellipse(0, 0.2, 0.62, 0.88, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(0, -0.95);
+  context.lineTo(0.55, -0.22);
+  context.lineTo(0.4, 0.62);
+  context.quadraticCurveTo(0, 1.02, -0.4, 0.62);
+  context.lineTo(-0.55, -0.22);
+  context.closePath();
+  context.fillStyle = collisionFlashRemaining > 0 ? "#dd786d" : "#754d39";
+  context.shadowColor = collisionFlashRemaining > 0 ? "#ff705d" : "rgba(8, 28, 38, 0.5)";
+  context.shadowBlur = collisionFlashRemaining > 0 ? 0.28 : 0.12;
+  context.fill();
+  context.strokeStyle = "#d7e9e4";
+  context.lineWidth = 0.045;
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(0, -0.68);
+  context.lineTo(0.32, -0.18);
+  context.lineTo(0.24, 0.45);
+  context.lineTo(-0.24, 0.45);
+  context.lineTo(-0.32, -0.18);
+  context.closePath();
+  context.fillStyle = "#b1d4d3";
+  context.fill();
+
+  context.beginPath();
+  context.roundRect(-0.17, -0.22, 0.34, 0.34, 0.06);
+  context.fillStyle = "#466c78";
+  context.fill();
+  context.restore();
+}
+
+function drawCollisionEffects() {
+  const unit = Math.min(width, height);
+  context.save();
+  context.globalCompositeOperation = "lighter";
+
+  for (const particle of impactParticles) {
+    const opacity = Math.max(0, particle.remaining / particle.lifetime);
+    context.strokeStyle = `rgba(238, 250, 241, ${opacity})`;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(particle.x, particle.y);
+    context.lineTo(particle.x - particle.velocityX * 0.035, particle.y - particle.velocityY * 0.035);
+    context.stroke();
+  }
+
+  if (collisionFlashRemaining > 0) {
+    const progress = 1 - collisionFlashRemaining / 0.55;
+    const opacity = Math.max(0, 1 - progress);
+    context.strokeStyle = `rgba(255, 119, 96, ${opacity})`;
+    context.lineWidth = 3;
+    context.shadowColor = "#ff725d";
+    context.shadowBlur = 18;
+    context.beginPath();
+    context.arc(
+      playerBoat.x * width,
+      playerBoat.y * height,
+      unit * (0.02 + progress * 0.1),
+      0,
+      Math.PI * 2,
+    );
+    context.stroke();
+    context.fillStyle = `rgba(255, 93, 76, ${opacity * 0.035})`;
+    context.fillRect(0, 0, width, height);
+  }
+
+  context.restore();
 }
 
 function drawCommutator(time, angle, contacts) {
@@ -672,6 +867,7 @@ function drawFjord(time, angle, contacts) {
   drawIcePlatform(0.505, 0.62, 0.036, 0.012);
   drawIcePlatform(0.55, 0.72, 0.066, 0.02);
   drawIcePlatform(0.52, 0.84, 0.15, 0.045);
+  drawIcebergs();
   drawCommutator(time, angle, contacts);
 }
 
@@ -698,6 +894,12 @@ function frame(timestamp) {
   const elapsed = firstFrame ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   const delta = firstFrame ? 1 : elapsed * 60;
   previousFrame = timestamp;
+  collisionCooldown = Math.max(0, collisionCooldown - elapsed);
+  collisionSlowdownRemaining = Math.max(0, collisionSlowdownRemaining - elapsed);
+  collisionFlashRemaining = Math.max(0, collisionFlashRemaining - elapsed);
+  updateIcebergs(elapsed);
+  updateImpactParticles(elapsed);
+  checkIcebergCollisions();
   const effectiveRotorSpeed = getEffectiveRotorSpeed();
   rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
   const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
@@ -719,6 +921,8 @@ function frame(timestamp) {
   updateCurrentStatus(contacts);
 
   drawFjord(timestamp * (isDashing ? 1.4 : 1), rotorAngle, contacts);
+  drawPlayerBoat(timestamp);
+  drawCollisionEffects();
   drawSnow(delta * (isDashing ? 1.7 : 1));
   window.requestAnimationFrame(frame);
 }
@@ -755,6 +959,9 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("blur", stopDash);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopDash();
+});
+window.addEventListener("pointermove", (event) => {
+  playerBoat.targetX = Math.max(0.42, Math.min(0.58, event.clientX / width));
 });
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
