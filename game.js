@@ -15,6 +15,16 @@ const tutorialInstruction = document.querySelector("#tutorial-instruction");
 const tutorialProgress = document.querySelector("#tutorial-progress");
 const tutorialNext = document.querySelector("#tutorial-next");
 const tutorialSkip = document.querySelector("#tutorial-skip");
+const levelObjective = document.querySelector("#level-objective");
+const levelProgressMeter = document.querySelector("#level-progress-meter");
+const levelProgressFill = document.querySelector("#level-progress-fill");
+const levelProgressValue = document.querySelector("#level-progress-value");
+const levelCondition = document.querySelector("#level-condition");
+const outcomePanel = document.querySelector("#outcome-panel");
+const outcomeLabel = document.querySelector("#outcome-label");
+const outcomeHeading = document.querySelector("#outcome-heading");
+const outcomeDescription = document.querySelector("#outcome-description");
+const outcomeRestart = document.querySelector("#outcome-restart");
 const initialRotorSpeed = 1.8;
 const minimumRotorSpeed = 0.6;
 const maximumRotorSpeed = 3.6;
@@ -23,6 +33,8 @@ const rotorSpeedStep = 0.3;
 const highSpeedThreshold = 2.7;
 const dashSpeedMultiplier = 1.75;
 const initialRotorAngle = 0.2;
+const targetProgressSeconds = 45;
+const interruptionGraceSeconds = 3;
 const alignmentSparks = [];
 const batteryCells = [
   {
@@ -101,6 +113,11 @@ let tutorialCanAdvance = false;
 let tutorialSavedRotorSpeed = null;
 let tutorialSpeedAdjusted = false;
 let brushPolarities = { left: -1, right: -1 };
+let levelStarted = false;
+let levelOutcome = null;
+let levelProgress = 0;
+let interruptionDuration = 0;
+let displayedLevelProgress = -1;
 
 function detectBrushContact(angle, brushAngle, polarity) {
   const relativeAngle = ((brushAngle - angle) % fullRotation + fullRotation) % fullRotation;
@@ -150,6 +167,57 @@ function updateCurrentStatus(contacts) {
   );
 }
 
+function updateLevelProgress(elapsed, contacts) {
+  if (!levelStarted || levelOutcome) return;
+
+  const flowing = contacts.left.aligned && contacts.right.aligned;
+  if (flowing) {
+    interruptionDuration = 0;
+    levelProgress = Math.min(1, levelProgress + elapsed / targetProgressSeconds);
+  } else {
+    interruptionDuration += elapsed;
+  }
+
+  const percentage = Math.floor(levelProgress * 100);
+  levelProgressFill.style.width = `${levelProgress * 100}%`;
+  if (percentage !== displayedLevelProgress) {
+    levelProgressValue.textContent = `${percentage}%`;
+    levelProgressMeter.setAttribute("aria-valuenow", String(percentage));
+    displayedLevelProgress = percentage;
+  }
+
+  const status = flowing
+    ? "CURRENT FLOWING · KEEP ALIGNMENT"
+    : `CURRENT INTERRUPTED · REALIGN IN ${Math.max(0, Math.ceil(interruptionGraceSeconds - interruptionDuration))}S`;
+  if (levelCondition.textContent !== status) levelCondition.textContent = status;
+
+  if (!flowing && interruptionDuration >= interruptionGraceSeconds) {
+    finishLevel("defeat", "interruption");
+  } else if (levelProgress >= 1) {
+    finishLevel("victory");
+  }
+}
+
+function finishLevel(outcome, reason = "") {
+  if (levelOutcome) return;
+  levelOutcome = outcome;
+  stopDash();
+  outcomePanel.dataset.outcome = outcome;
+  outcomeLabel.textContent = outcome === "victory" ? "LEVEL COMPLETE" : "LEVEL FAILED";
+  outcomeHeading.textContent = outcome === "victory"
+    ? "CURRENT SECURED"
+    : reason === "collision"
+      ? "ICEBERG COLLISION"
+      : "CURRENT LOST";
+  outcomeDescription.textContent = outcome === "victory"
+    ? "Target current output reached. Level 1 complete."
+    : reason === "collision"
+      ? "The boat struck a dangerous iceberg. Level 1 failed."
+      : `Current remained interrupted longer than the ${interruptionGraceSeconds}-second allowance.`;
+  outcomePanel.hidden = false;
+  outcomeRestart.focus({ preventScroll: true });
+}
+
 function renderTutorialStep() {
   const step = tutorialSteps[tutorialStep];
   tutorialHeading.textContent = step.title;
@@ -189,9 +257,15 @@ function finishTutorial() {
   tutorialActive = false;
   tutorialPanel.hidden = true;
   gameShell.classList.remove("is-tutorial");
+  levelStarted = true;
+  levelObjective.hidden = false;
   levelElapsed = 0;
   icebergSpawnTimer = 0;
+  levelProgress = 0;
+  interruptionDuration = 0;
+  displayedLevelProgress = -1;
   if (icebergs.length === 0) spawnCalvingIceberg(0);
+  updateLevelProgress(0, getBrushContacts());
 }
 
 function updateTutorialProgress(elapsed) {
@@ -264,16 +338,19 @@ function playAlignmentFeedback(flippedBoth = false) {
 }
 
 function flipBrushWithFeedback(side) {
+  if (levelOutcome) return;
   flipBrush(side);
   playAlignmentFeedback();
 }
 
 function flipBothBrushesWithFeedback() {
+  if (levelOutcome) return;
   flipBothBrushes();
   playAlignmentFeedback(true);
 }
 
 function adjustRotorSpeed(direction) {
+  if (levelOutcome) return;
   const previousSpeed = rotorSpeed;
   rotorSpeed = Math.round(
     Math.max(minimumRotorSpeed, Math.min(maximumRotorSpeed, rotorSpeed + direction * rotorSpeedStep)) * 10,
@@ -289,7 +366,7 @@ function getEffectiveRotorSpeed() {
 }
 
 function startDash() {
-  if (tutorialActive || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
+  if (tutorialActive || levelOutcome || isDashing || batteryCells.some((cell) => cell.charge <= 0)) return;
   isDashing = true;
 }
 
@@ -379,6 +456,7 @@ function spawnTutorialIceberg() {
 }
 
 function updateIcebergs(elapsed) {
+  if (levelOutcome) return;
   levelElapsed += elapsed;
   playerBoat.x += (playerBoat.targetX - playerBoat.x) * Math.min(1, elapsed * 8);
 
@@ -418,7 +496,7 @@ function updateImpactParticles(elapsed) {
 }
 
 function checkIcebergCollisions() {
-  if (collisionCooldown > 0) return;
+  if (collisionCooldown > 0 || levelOutcome) return;
 
   const unit = Math.min(width, height);
   for (let index = icebergs.length - 1; index >= 0; index -= 1) {
@@ -446,6 +524,7 @@ function checkIcebergCollisions() {
         lifetime: 0.6,
       });
     }
+    if (!tutorialActive) finishLevel("defeat", "collision");
     break;
   }
 }
@@ -479,6 +558,14 @@ function restartLevel() {
   tutorialCanAdvance = false;
   tutorialSavedRotorSpeed = null;
   tutorialSpeedAdjusted = false;
+  levelStarted = false;
+  levelOutcome = null;
+  levelProgress = 0;
+  interruptionDuration = 0;
+  displayedLevelProgress = -1;
+  levelObjective.hidden = true;
+  outcomePanel.hidden = true;
+  outcomePanel.classList.remove("is-victory");
   gameShell.classList.add("is-tutorial");
   tutorialPanel.hidden = false;
   renderTutorialStep();
@@ -1076,7 +1163,9 @@ function frame(timestamp) {
   updateImpactParticles(elapsed);
   checkIcebergCollisions();
   const effectiveRotorSpeed = getEffectiveRotorSpeed();
-  rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
+  if (!levelOutcome) {
+    rotorAngle = (rotorAngle + elapsed * effectiveRotorSpeed) % (Math.PI * 2);
+  }
   const angleDegrees = Math.floor((rotorAngle * 180) / Math.PI);
   if (angleDegrees !== displayedRotorAngle) {
     rotorAngleOutput.textContent = `${String(angleDegrees).padStart(3, "0")}°`;
@@ -1087,9 +1176,10 @@ function frame(timestamp) {
     rotorSpeedOutput.textContent = `${speedDegrees}°/S`;
     displayedRotorSpeed = speedDegrees;
   }
-  updateBatteryHUD(elapsed);
+  if (!levelOutcome) updateBatteryHUD(elapsed);
 
   const contacts = getBrushContacts();
+  updateLevelProgress(elapsed, contacts);
   updateAlignmentSparks(timestamp, elapsed, contacts);
   updateBrushStatus(brushLeftStatus, contacts.left, "Left");
   updateBrushStatus(brushRightStatus, contacts.right, "Right");
@@ -1111,9 +1201,17 @@ tutorialNext.addEventListener("click", () => {
   }
 });
 tutorialSkip.addEventListener("click", finishTutorial);
+outcomeRestart.addEventListener("click", restartLevel);
 brushLeftStatus.addEventListener("click", () => flipBrushWithFeedback("left"));
 brushRightStatus.addEventListener("click", () => flipBrushWithFeedback("right"));
 window.addEventListener("keydown", (event) => {
+  if (levelOutcome && event.code !== "KeyR") {
+    if (event.code === "Tab") {
+      event.preventDefault();
+      outcomeRestart.focus();
+    }
+    return;
+  }
   if (event.code === "ShiftLeft" || event.code === "ShiftRight") {
     event.preventDefault();
     if (!event.repeat) startDash();
@@ -1145,6 +1243,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopDash();
 });
 window.addEventListener("pointermove", (event) => {
+  if (levelOutcome) return;
   playerBoat.targetX = Math.max(0.42, Math.min(0.58, event.clientX / width));
 });
 window.addEventListener("resize", resizeCanvas);

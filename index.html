@@ -41,6 +41,17 @@
         </div>
       </aside>
 
+      <aside class="level-objective" id="level-objective" aria-label="Level 1 objective" hidden>
+        <div class="level-objective-heading">
+          <span>TARGET CURRENT</span>
+          <span id="level-progress-value">0%</span>
+        </div>
+        <div class="level-progress-meter" id="level-progress-meter" role="progressbar" aria-label="Level completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="level-progress-fill" id="level-progress-fill"></span>
+        </div>
+        <p class="level-condition" id="level-condition" aria-live="polite">CURRENT FLOWING · KEEP ALIGNMENT</p>
+      </aside>
+
       <aside class="tutorial-panel" id="tutorial-panel" aria-labelledby="tutorial-title">
         <div class="tutorial-header">
           <span>LEVEL 1 · TUTORIAL</span>
@@ -94,6 +105,14 @@
         <div class="coordinates">78° 13' N&nbsp; / &nbsp;15° 38' E</div>
         <div class="chapter"><span class="chapter-label">CHAPTER</span><span>01 <i>/</i> 04</span></div>
       </footer>
+      <section class="outcome-overlay" id="outcome-panel" data-outcome="defeat" role="dialog" aria-modal="true" aria-labelledby="outcome-heading" aria-describedby="outcome-description" hidden>
+        <div class="outcome-card">
+          <p class="outcome-label" id="outcome-label">LEVEL FAILED</p>
+          <h2 id="outcome-heading">CURRENT LOST</h2>
+          <p class="outcome-description" id="outcome-description"></p>
+          <button class="outcome-restart" id="outcome-restart" type="button">RESTART LEVEL</button>
+        </div>
+      </section>
       <div class="frame-corner frame-corner-left" aria-hidden="true"></div>
       <div class="frame-corner frame-corner-right" aria-hidden="true"></div>
     </main>

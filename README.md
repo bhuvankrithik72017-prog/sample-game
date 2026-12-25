@@ -24,6 +24,10 @@ Then visit `http://localhost:8000`.
 
 The guided tutorial introduces the single commutator, rotor rotation, brush alignment, and maintaining direct current before releasing the player into the fjord. Complete each prompt with **Continue**, or choose **Skip** to start the level immediately. A single slow iceberg appears during the obstacle lesson; normal calving and its difficulty ramp begin after the tutorial. Dashing is unavailable until the tutorial ends.
 
+## Level 1 completion
+
+Accumulate 45 seconds of flowing current to reach the target and win. Progress pauses while current is interrupted; restore alignment within 3 seconds or the level ends in defeat. Colliding with an iceberg during play also causes immediate defeat. Victory and defeat screens offer a level restart.
+
 ## Batteries
 
 The HUD tracks two independent battery cells. Dashing or rotor speeds above 2.7 rad/s drain them (Cell A at 10%/s and Cell B at 8%/s); at or below that threshold they recover slowly (2%/s and 2.5%/s). Restarting the level restores both to full.
